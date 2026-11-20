@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node scripts/build.mjs <moment.json> [more.json ...] --out book.html [--title "A pop-up book"] [--author "Name"] [--theme day|night]
+// node scripts/build.mjs <moment.json> [more.json ...] --out book.html [--title "A pop-up book"] [--author "Name"] [--theme day|night] [--credit <url for the Made with Popbook link>]
 //
 // Builds ONE self-contained HTML file: the pop-up book engine, three.js, the fonts and your moment files, all inlined.
 // No server, no network, no install: double-click the file. Several moments become pages you turn (oldest first,
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); // the skill folder
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i > -1 ? args[i + 1] : d; };
-const flags = new Set(['--out', '--title', '--author', '--theme']);
+const flags = new Set(['--out', '--title', '--author', '--theme', '--credit']);
 const inputs = args.filter((a, i) => !a.startsWith('--') && !flags.has(args[i - 1]));
 const out = opt('out');
 if (!inputs.length || !out) { console.error('usage: build.mjs <moment.json> [more.json ...] --out book.html [--title "..."] [--author "..."] [--theme day|night]'); process.exit(2); }
@@ -67,6 +67,7 @@ let fontsCss = fs.readFileSync(path.join(ROOT, 'fonts/fonts.css'), 'utf8')
 const title = opt('title', 'A pop-up book');
 const author = opt('author', '');
 const theme = opt('theme', 'auto');
+const credit = opt('credit', 'https://jiao-design.vercel.app/playground/#popbook');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const importmap = { imports: Object.fromEntries([...mods].map(([n, s]) => [n, 'data:text/javascript;base64,' + b64(s)])) };
 const first = moments[moments.length - 1];
@@ -82,31 +83,49 @@ const html = `<!doctype html>
 <meta name="generator" content="popbook">
 <link rel="stylesheet" data-popbook-fonts href="data:text/css;base64,${b64(fontsCss)}">
 <style>
-:root{--paper:#EDEBE0;--ink:#141413;--muted:#5F5D54;--line:#D5D2C4;--card:#E6E2D4;--accent:#9A7428;
+:root{--paper:#EDEBE0;--ink:#141413;--muted:#5F5D54;--line:#D5D2C4;--edge:#C4C0AF;--card:#E6E2D4;--tab:#E1DCCC;--accent:#9A7428;
+  --shadow:0 1px 1px rgb(20 20 19/.06),0 10px 18px -12px rgb(20 20 19/.42);
   --sans:"Alegreya Sans",system-ui,sans-serif;--mono:"Martian Mono",ui-monospace,monospace;--ease:cubic-bezier(.2,.7,.2,1)}
-html[data-theme=night]{--paper:#141413;--ink:#EDEBE0;--muted:#A3A094;--line:#2D2C28;--card:#1D1C19;--accent:#D6B464}
+html[data-theme=night]{--paper:#141413;--ink:#EDEBE0;--muted:#A3A094;--line:#2D2C28;--edge:#3A3934;--card:#1D1C19;--tab:#22211E;--accent:#D6B464;
+  --shadow:0 1px 1px rgb(0 0 0/.35),0 12px 20px -12px rgb(0 0 0/.85)}
 html.embed,html.embed body{background:transparent}
 html.embed main{min-height:0;padding:0 0 8px}
-html.embed .foot,html.embed #theme{display:none}
+html.embed .corner{display:none}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.45 var(--sans);transition:background .6s var(--ease),color .6s var(--ease)}
-main{min-height:100svh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 32px;gap:12px}
-.book{width:min(100%,1100px);aspect-ratio:3/2;position:relative;touch-action:pan-y}
-@media (max-width:640px){.book{aspect-ratio:6/5}}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.tabs[hidden]{display:none}
-.tab,.btn{font:500 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:none;border:1px solid var(--line);
-  border-radius:0;padding:10px 12px;min-height:40px;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
-.tab[aria-current=page]{color:var(--ink);border-color:var(--ink)}
-.tab:hover,.btn:hover{color:var(--ink)}
-.tab:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.card{width:min(100%,640px);background:var(--card);border:1px solid var(--line);padding:18px 20px;text-align:center}
-.line{margin:0;font-size:22px;line-height:1.3}
+main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:56px 16px 32px;gap:0}
+/* the book as large as the screen allows with its caption card still in view under it */
+.book{width:min(100%,1240px,calc((100svh - 230px) * 1.9));aspect-ratio:19/10;position:relative;touch-action:pan-y}
+@media (max-width:640px){.book{width:100%;aspect-ratio:6/5}main{justify-content:flex-start;padding-top:72px}}
+/* the corner: the theme switch and the credit, set small like the site's header labels */
+.corner{position:fixed;top:14px;right:16px;z-index:5;display:flex;align-items:center;gap:12px}
+.credit{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+  padding:9px 2px;border-bottom:1px solid transparent;transition:color .2s,border-color .2s}
+.credit:hover,.credit:focus-visible{color:var(--ink);border-bottom-color:currentColor;outline:none}
+.credit svg{width:14px;height:14px}
+.seg{display:flex;border:1px solid var(--edge);border-radius:999px;padding:2px;background:var(--card)}
+.seg button{width:32px;height:28px;display:grid;place-items:center;border:0;border-radius:999px;background:none;color:var(--muted);cursor:pointer;transition:color .2s,background .2s}
+.seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.12)}
+.seg button:hover{color:var(--ink)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* the caption card, with one dated folder tab per page standing on its top edge (only when the book has pages to turn) */
+.cap{width:min(100%,680px);display:flex;flex-direction:column;align-items:center;margin-top:clamp(-72px,-4.5vw,-8px)} /* up into the empty paper the camera leaves under the book */
+.days{display:flex;justify-content:center;margin:0 0 -1px;position:relative;z-index:1;max-width:100%}
+.days[hidden]{display:none}
+.days ol{list-style:none;margin:0;padding:0 14px;display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tab{position:relative;min-width:84px;height:36px;padding:0 20px;border:0;background:none;cursor:pointer;font:500 12px/36px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);isolation:isolate}
+.tab::before{content:"";position:absolute;inset:0 -8px -1px;z-index:-1;background:var(--tab);border:1px solid var(--edge);border-bottom:0;border-radius:8px 8px 0 0;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 100%,0 100%);transition:background .6s var(--ease)}
+.tab::after{content:"";position:absolute;inset:0 -8px -1px;z-index:-2;background:var(--edge);clip-path:polygon(9px -1px,calc(100% - 9px) -1px,100% 100%,0 100%)}
+.tab[aria-current=page]{color:var(--ink);z-index:2}
+.tab[aria-current=page]::before{background:var(--card);inset:0 -8px -2px}
+.tab:hover{color:var(--ink)}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{width:100%;background:var(--card);border:1px solid var(--edge);border-radius:3px;box-shadow:var(--shadow);padding:18px 24px 20px;text-align:center;transition:background .6s var(--ease),border-color .6s var(--ease)}
+.line{margin:0;font:italic 400 clamp(20px,.5vw + 16px,23px)/1.4 var(--sans);text-wrap:balance}
 .line[hidden]{display:none}
-.place{margin:8px 0 0;font:400 13px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.row{display:flex;gap:8px;align-items:center;justify-content:center}
-.foot{margin-top:auto;font:400 12px/1.4 var(--mono);letter-spacing:.06em;color:var(--muted);text-align:center}
-.foot a{color:inherit}
+.place{margin:8px 0 0;font:400 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:640px){.card{padding:14px 16px 16px}.tab{min-width:72px;padding:0 14px;height:42px;line-height:42px}.credit span{display:none}}
 .errors{width:min(100%,800px);white-space:pre-wrap;font:400 13px/1.5 var(--mono);color:#B3261E;border:1px solid currentColor;padding:12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){html,body{transition:none}}
@@ -114,17 +133,20 @@ main{min-height:100svh;display:flex;flex-direction:column;align-items:center;pad
 <script type="importmap">${JSON.stringify(importmap)}</script>
 </head>
 <body>
+<header class="corner">
+  <a class="credit" href="${esc(credit)}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5V4.5l6 2 6-2v8l-6 2z M8 6.5v8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Made with Popbook</a>
+  <div class="seg" role="group" aria-label="Day or night">
+    <button id="day" aria-label="Day" aria-pressed="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M4.7 15.3 6 14M14 6l1.3-1.3"/></svg></button>
+    <button id="night" aria-label="Night" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M15.5 12.6A6.2 6.2 0 0 1 7.4 4.5a6.2 6.2 0 1 0 8.1 8.1z"/></svg></button>
+  </div>
+</header>
 <main>
   <h1 class="sr">${esc(title)}</h1>
   <div id="book" class="book" role="img" aria-label="${esc(title)}: a paper pop-up book"></div>
-  <nav class="tabs" id="tabs" aria-label="Pages" hidden></nav>
-  <section class="card" aria-live="polite"><p class="line" id="line"></p><p class="place" id="place"></p></section>
-  <div class="row">
-    <button class="btn" id="prev" aria-label="Previous page" hidden>&larr;</button>
-    <button class="btn" id="theme" aria-label="Switch to night">Night</button>
-    <button class="btn" id="next" aria-label="Next page" hidden>&rarr;</button>
+  <div class="cap">
+    <nav class="days" id="tabs-nav" aria-label="Pages" hidden><ol id="tabs"></ol></nav>
+    <section class="card" aria-live="polite"><p class="line" id="line"></p><p class="place" id="place"></p></section>
   </div>
-  <p class="foot">${author ? esc(author) + ' &middot; ' : ''}Made with Popbook. Play with the paper, and turn the sun dial for night.</p>
 </main>
 <script type="application/json" id="moments">${JSON.stringify(moments).replace(/</g, '\\u003c')}</script>
 <script type="module">
@@ -146,14 +168,12 @@ function paint() {
   const m = pages[idx]; if (!m) return;
   $('line').textContent = (m.caption || '').trim(); $('line').hidden = !$('line').textContent;
   $('place').textContent = [m.place, short(m)].filter(Boolean).join(' \\u00b7 ');
-  [...$('tabs').children].forEach((b, i) => i === idx ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('prev').disabled = turning || idx === 0; $('next').disabled = turning || idx === pages.length - 1;
+  [...$('tabs').querySelectorAll('.tab')].forEach((b, i) => i === idx ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   book?.setCorners?.({ prev: !turning && idx > 0, next: !turning && idx < pages.length - 1 });
 }
 function setTheme(t, fromBook) {
   theme = t; html.dataset.theme = t;
-  $('theme').textContent = t === 'night' ? 'Day' : 'Night';
-  $('theme').setAttribute('aria-label', t === 'night' ? 'Switch to day' : 'Switch to night');
+  $('day').setAttribute('aria-pressed', String(t === 'day')); $('night').setAttribute('aria-pressed', String(t === 'night'));
   if (!fromBook) book?.setTheme(t);
 }
 function go(i) {
@@ -162,12 +182,11 @@ function go(i) {
   book.setMoment(pages[idx], { direction }).finally(() => { turning = false; paint(); });
 }
 if (pages.length > 1) {
-  $('tabs').hidden = $('prev').hidden = $('next').hidden = false;
-  pages.forEach((m, i) => { const b = document.createElement('button'); b.className = 'tab'; b.textContent = short(m); b.addEventListener('click', () => go(i)); $('tabs').append(b); });
-  $('prev').addEventListener('click', () => go(idx - 1)); $('next').addEventListener('click', () => go(idx + 1));
+  $('tabs-nav').hidden = false;
+  pages.forEach((m, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.className = 'tab'; b.textContent = short(m); b.addEventListener('click', () => go(i)); li.append(b); $('tabs').append(li); });
   addEventListener('keydown', (e) => { if (e.target.closest?.('button') && e.target.closest('#book')) return; if (e.key === 'ArrowLeft' && !e.target.closest?.('#book')) go(idx - 1); if (e.key === 'ArrowRight' && !e.target.closest?.('#book')) go(idx + 1); });
 }
-$('theme').addEventListener('click', () => setTheme(theme === 'night' ? 'day' : 'night'));
+$('day').addEventListener('click', () => setTheme('day')); $('night').addEventListener('click', () => setTheme('night'));
 // a host page can drive the theme: postMessage({ popbook: 'theme', theme: 'day' | 'night' }); the dial tells the host back
 addEventListener('message', (e) => { if (e.source === parent && e.data?.popbook === 'theme' && /^(day|night)$/.test(e.data.theme)) setTheme(e.data.theme); });
 if (parent !== window) new ResizeObserver(() => parent.postMessage({ popbook: 'size', height: Math.ceil(document.querySelector('main').getBoundingClientRect().height) }, '*')).observe(document.querySelector('main'));

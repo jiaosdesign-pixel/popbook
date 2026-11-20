@@ -203,7 +203,7 @@ export function shrubBank(ctx, s) {
     const pts = [[ly.x0, 0]];
     for (let x = ly.x0; x <= ly.x1; x += 0.004) {
       let y = top(x);
-      if (r() < 0.22) y += 0.008 + r() * 0.018; // dry grass spikes poking out
+      if (ly.spikes !== false && r() < 0.22) y += 0.008 + r() * 0.018; // dry grass spikes poking out (spikes: false for a clipped bed)
       pts.push([x, y]);
     }
     pts.push([ly.x1, 0]);
@@ -220,6 +220,15 @@ export function shrubBank(ctx, s) {
       }
       for (const [cx, rc, h] of bumps) { g.globalAlpha = 0.12; g.fillStyle = '#000'; g.beginPath(); g.ellipse(cx + rc * 0.3, h - rc * 1.2, rc * 0.8, rc * 0.5, 0, 0, 7); g.fill(); }
       g.globalAlpha = 1;
+      // option blooms (a list of colours, off): a flower bed, small clustered blossoms printed over the upper part of the bank
+      if (ly.blooms?.length) {
+        const n = Math.round((ly.x1 - ly.x0) * (ly.bloomDensity ?? 700));
+        for (let k = 0; k < n; k++) {
+          const x = ly.x0 + r() * (ly.x1 - ly.x0), y = top(x) * (0.3 + 0.62 * r()), c = ly.blooms[Math.floor(r() * ly.blooms.length)], rr = 0.0032 + r() * 0.0032;
+          g.fillStyle = c; for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(x + (r() - 0.5) * rr * 2.2, y + (r() - 0.5) * rr * 2.2, rr, 0, 7); g.fill(); }
+          g.fillStyle = 'rgba(255,250,235,0.35)'; g.beginPath(); g.arc(x - rr * 0.3, y + rr * 0.3, rr * 0.45, 0, 7); g.fill();
+        }
+      }
     }, { edge: col, depth: 0.004, px: 1000 });
     parts.push(wallPart(new THREE.Group().add(mesh), page, 0, ly.u), aoPart(page, ly.x0, ly.x1, ly.u, 0.04, 0.32));
   });
