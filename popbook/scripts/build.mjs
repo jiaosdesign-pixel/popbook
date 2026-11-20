@@ -93,16 +93,22 @@ html.embed main{min-height:0;padding:0 0 8px}
 html.embed .corner{display:none}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.45 var(--sans);transition:background .6s var(--ease),color .6s var(--ease)}
-main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:56px 16px 32px;gap:0}
-/* the book as large as the screen allows with its caption card still in view under it */
-.book{width:min(100%,1240px,calc((100svh - 230px) * 1.9));aspect-ratio:19/10;position:relative;touch-action:pan-y}
-@media (max-width:640px){.book{width:100%;aspect-ratio:6/5}main{justify-content:flex-start;padding-top:72px}}
+main{min-height:100svh;display:flex;flex-direction:column;align-items:center;padding:56px 16px 20px;gap:0}
+/* the book is the hero: as large as the screen allows; her line, the place and the date sit at the foot of the page */
+.stage{flex:1 1 auto;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+.book{width:min(100%,1500px,calc((100svh - 190px) * 1.9));aspect-ratio:19/10;position:relative;touch-action:pan-y}
+@media (max-width:640px){.book{width:100%;aspect-ratio:5/6}main{padding-top:64px}}
 /* the corner: the theme switch and the credit, set small like the site's header labels */
-.corner{position:fixed;top:14px;right:16px;z-index:5;display:flex;align-items:center;gap:12px}
-.credit{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:6px;
-  padding:9px 2px;border-bottom:1px solid transparent;transition:color .2s,border-color .2s}
-.credit:hover,.credit:focus-visible{color:var(--ink);border-bottom-color:currentColor;outline:none}
-.credit svg{width:14px;height:14px}
+.corner{position:fixed;top:14px;left:16px;right:16px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+.corner>*{pointer-events:auto}
+.credit{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:10px;padding:4px 4px 4px 0;transition:color .2s}
+.credit:hover,.credit:focus-visible{color:var(--ink);outline:none}
+.credit:focus-visible .logo{box-shadow:0 0 0 2px var(--accent)}
+/* the Popbook app icon: a sunrise of pages over the book's gutter, white on a near-black tile */
+.logo{display:block;width:30px;height:30px;border-radius:8px;overflow:hidden;background:#0C0B11;color:#fff;box-shadow:0 0 0 1px var(--line),0 2px 6px -2px rgb(0 0 0/.3);transition:transform .2s var(--ease)}
+.credit:hover .logo{transform:translateY(-1px)}
+.logo svg{display:block;width:100%;height:100%}
+.logo :is(path,rect){fill:currentColor}
 .seg{display:flex;border:1px solid var(--edge);border-radius:999px;padding:2px;background:var(--card)}
 .seg button{width:32px;height:28px;display:grid;place-items:center;border:0;border-radius:999px;background:none;color:var(--muted);cursor:pointer;transition:color .2s,background .2s}
 .seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.12)}
@@ -110,7 +116,7 @@ main{min-height:100svh;display:flex;flex-direction:column;align-items:center;jus
 .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .seg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 /* the caption card, with one dated folder tab per page standing on its top edge (only when the book has pages to turn) */
-.cap{width:min(100%,680px);display:flex;flex-direction:column;align-items:center;margin-top:clamp(-72px,-4.5vw,-8px)} /* up into the empty paper the camera leaves under the book */
+.cap{width:min(100%,640px);display:flex;flex-direction:column;align-items:center;flex:0 0 auto}
 .days{display:flex;justify-content:center;margin:0 0 -1px;position:relative;z-index:1;max-width:100%}
 .days[hidden]{display:none}
 .days ol{list-style:none;margin:0;padding:0 14px;display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:none}
@@ -121,11 +127,11 @@ main{min-height:100svh;display:flex;flex-direction:column;align-items:center;jus
 .tab[aria-current=page]::before{background:var(--card);inset:0 -8px -2px}
 .tab:hover{color:var(--ink)}
 .tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.card{width:100%;background:var(--card);border:1px solid var(--edge);border-radius:3px;box-shadow:var(--shadow);padding:18px 24px 20px;text-align:center;transition:background .6s var(--ease),border-color .6s var(--ease)}
+.card{width:100%;background:var(--card);border:1px solid var(--edge);border-radius:3px;box-shadow:var(--shadow);padding:14px 24px 16px;text-align:center;transition:background .6s var(--ease),border-color .6s var(--ease)}
 .line{margin:0;font:italic 400 clamp(20px,.5vw + 16px,23px)/1.4 var(--sans);text-wrap:balance}
 .line[hidden]{display:none}
 .place{margin:8px 0 0;font:400 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-@media (max-width:640px){.card{padding:14px 16px 16px}.tab{min-width:72px;padding:0 14px;height:42px;line-height:42px}.credit span{display:none}}
+@media (max-width:640px){.card{padding:12px 16px 14px}.tab{min-width:72px;padding:0 14px;height:42px;line-height:42px}}
 .errors{width:min(100%,800px);white-space:pre-wrap;font:400 13px/1.5 var(--mono);color:#B3261E;border:1px solid currentColor;padding:12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){html,body{transition:none}}
@@ -134,7 +140,7 @@ main{min-height:100svh;display:flex;flex-direction:column;align-items:center;jus
 </head>
 <body>
 <header class="corner">
-  <a class="credit" href="${esc(credit)}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5V4.5l6 2 6-2v8l-6 2z M8 6.5v8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Made with Popbook</a>
+  <a class="credit" href="${esc(credit)}" target="_blank" rel="noopener"><span class="logo" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><clipPath id="pb-logo"><circle cx="32" cy="41" r="25"/></clipPath></defs><g clip-path="url(#pb-logo)"><rect x="29" y="14" width="6" height="27" transform="rotate(-60 32 41)"/><rect x="29" y="14" width="6" height="27" transform="rotate(-30 32 41)"/><rect x="29" y="14" width="6" height="27"/><rect x="29" y="14" width="6" height="27" transform="rotate(30 32 41)"/><rect x="29" y="14" width="6" height="27" transform="rotate(60 32 41)"/><path d="M0 36.5 32 41 64 36.5V43L32 47.5 0 43Z"/></g></svg></span>Made with Popbook</a>
   <div class="seg" role="group" aria-label="Day or night">
     <button id="day" aria-label="Day" aria-pressed="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M4.7 15.3 6 14M14 6l1.3-1.3"/></svg></button>
     <button id="night" aria-label="Night" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M15.5 12.6A6.2 6.2 0 0 1 7.4 4.5a6.2 6.2 0 1 0 8.1 8.1z"/></svg></button>
@@ -142,7 +148,7 @@ main{min-height:100svh;display:flex;flex-direction:column;align-items:center;jus
 </header>
 <main>
   <h1 class="sr">${esc(title)}</h1>
-  <div id="book" class="book" role="img" aria-label="${esc(title)}: a paper pop-up book"></div>
+  <div class="stage"><div id="book" class="book" role="img" aria-label="${esc(title)}: a paper pop-up book"></div></div>
   <div class="cap">
     <nav class="days" id="tabs-nav" aria-label="Pages" hidden><ol id="tabs"></ol></nav>
     <section class="card" aria-live="polite"><p class="line" id="line"></p><p class="place" id="place"></p></section>

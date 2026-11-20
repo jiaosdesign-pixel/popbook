@@ -307,7 +307,7 @@ export async function mountBook(container, opts = {}) {
   async function buildWorld(m) {
     const pal = m.palette;
     const group = new THREE.Group();
-    const bookSpec = { ...m.book, cover: pal.cover, core: pal.core, stripes: pal.stripes, ribbon: m.book?.ribbon, title: o.coverTitle === false ? null : (o.coverTitle ?? 'A pop-up book'), author: o.coverAuthor ?? '', glimpseFill: pal.ocean };
+    const bookSpec = { ...m.book, cover: pal.cover, coverInk: pal.coverInk, core: pal.core, stripes: pal.stripes, ribbon: m.book?.ribbon, title: o.coverTitle === false ? null : (o.coverTitle ?? 'A pop-up book'), author: o.coverAuthor ?? '', glimpseFill: pal.ocean };
     const g = m.ground || {};
     // ground printer: 'bay' by default; a kit may register 'ground:<preset>': { print(page, book, ground, palette, mask) }
     const print = KIT['ground:' + g.preset]?.print || bayPrint;
@@ -468,7 +468,8 @@ export async function mountBook(container, opts = {}) {
     for (const d of w.dials) d.set(skyK, skyHeld);
     if (w.book.titleMat) { // the foil: espresso by day (dark on the kraft board), catching the light at night
       const tm = w.book.titleMat;
-      tm.color.copy(FOIL_DAY).lerp(FOIL_GOLD, L.night); tm.emissive.copy(FOIL_NIGHT); tm.emissiveIntensity = 0.95 * L.night; tm.roughness = 0.45 - 0.15 * L.night;
+      const day = w.bookSpec?.coverInk ? (w.foilDay ??= new THREE.Color(w.bookSpec.coverInk)) : FOIL_DAY; // palette.coverInk: the day foil on a dark board
+      tm.color.copy(day).lerp(FOIL_GOLD, L.night); tm.emissive.copy(FOIL_NIGHT); tm.emissiveIntensity = 0.95 * L.night; tm.roughness = 0.45 - 0.15 * L.night;
     }
   }
   // the lamp pool (night): full when the spread lies open, off while the book is shut or a leaf is up (turnUp), and

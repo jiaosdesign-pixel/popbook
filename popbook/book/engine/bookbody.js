@@ -239,7 +239,7 @@ export function buildBook(spec, prints) {
       document.fonts.load('400 32px "Memoir"').then((f) => print(f.length ? MEMOIR : SERIF)).catch(() => print(SERIF));
       setTimeout(() => { if (!printed) print(SERIF); }, 3000);
     }
-    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#3A2A17'), map: tex, transparent: true, roughness: 0.45, metalness: 0.35, depthWrite: false, emissive: new THREE.Color('#F4DDA6'), emissiveMap: tex, emissiveIntensity: 0 });
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.coverInk || '#3A2A17'), /* palette.coverInk: the foil colour (gold reads on a dark board) */ map: tex, transparent: true, roughness: 0.45, metalness: 0.35, depthWrite: false, emissive: new THREE.Color('#F4DDA6'), emissiveMap: tex, emissiveIntensity: 0 });
     mat.polygonOffset = true; mat.polygonOffsetFactor = -4;
     const geo = new THREE.PlaneGeometry(across, along);
     // upright for the shut book: text runs along -z of the far half (to the right once shut), up is +x
