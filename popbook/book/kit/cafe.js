@@ -287,19 +287,31 @@ export const cafeSidePrint = sidePrinter((g, { W, D, pal, ground, page }) => {
   g.fillStyle = walk; g.fillRect(-W / 2, 0, W, D);
   // a warm mottle on the concrete
   for (let i = 0; i < 60; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,250,235,0.18)' : 'rgba(120,100,80,0.06)'; g.beginPath(); g.ellipse(-W / 2 + r() * W, r() * D, 0.03 + r() * 0.06, 0.02 + r() * 0.04, r() * 3, 0, 7); g.fill(); }
-  // scored joints
-  g.strokeStyle = joint; g.lineWidth = 0.0022;
-  for (let x = kerb + 0.12; x < W / 2; x += 0.12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, D); g.stroke(); }
-  for (let u = 0.12; u < D; u += 0.12) { g.beginPath(); g.moveTo(kerb, u); g.lineTo(W / 2, u); g.stroke(); }
+  // scored joints (ground.joints: false for a lawn)
+  if (ground.joints !== false) {
+    g.strokeStyle = joint; g.lineWidth = 0.0022;
+    for (let x = kerb + 0.12; x < W / 2; x += 0.12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, D); g.stroke(); }
+    for (let u = 0.12; u < D; u += 0.12) { g.beginPath(); g.moveTo(kerb, u); g.lineTo(W / 2, u); g.stroke(); }
+  }
+  // ground.path (a width, off): a front walk down the gutter from the kerb to the bed, in palette.path, laid as pavers
+  if (ground.path) {
+    const pw = ground.path / 2, x1 = wall + 0.012;
+    g.fillStyle = pal.path || '#C9A48A'; g.fillRect(kerb, 0, x1 - kerb, pw);
+    g.strokeStyle = pal.pathLine || 'rgba(90,50,35,0.25)'; g.lineWidth = 0.0016;
+    for (let x = kerb + 0.03; x < x1; x += 0.03) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, pw); g.stroke(); }
+    g.beginPath(); g.moveTo(kerb, pw); g.lineTo(x1, pw); g.stroke();
+  }
   // the bed behind the wall (its foot runs along the layer's hinge line), mulch with a few low plants
   const foot = (u) => wall + slope * u + 0.012;
   g.fillStyle = pal.bed || pal.mulch || '#A9A47E'; g.beginPath(); g.moveTo(foot(0), 0); g.lineTo(foot(D), D); g.lineTo(W / 2, D); g.lineTo(W / 2, 0); g.closePath(); g.fill();
   for (let i = 0; i < 220; i++) { const u = r() * D, x = foot(u) + r() * (W / 2 - foot(u)); g.fillStyle = r() < 0.5 ? 'rgba(60,50,30,0.14)' : 'rgba(255,250,230,0.18)'; g.fillRect(x, u, 0.006, 0.003); }
   for (let i = 0; i < 26; i++) { const u = r() * D, x = foot(u) + 0.04 + r() * (W / 2 - foot(u) - 0.05); g.fillStyle = r() < 0.5 ? (pal.hedge || '#4F6A45') : (pal.treeLight || '#6F8A55'); g.beginPath(); g.ellipse(x, u, 0.018 + r() * 0.02, 0.014 + r() * 0.014, r() * 3, 0, 7); g.fill(); }
-  // the kerb and the lot at the reader's edge
-  g.fillStyle = pal.asphalt || '#55524C'; g.fillRect(-W / 2, 0, kerb + W / 2, D);
-  for (let i = 0; i < 300; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; g.fillRect(-W / 2 + r() * (kerb + W / 2), r() * D, 0.004, 0.004); }
-  g.fillStyle = pal.kerb || '#CFC6B4'; g.fillRect(kerb - 0.012, 0, 0.016, D);
+  // the kerb and the lot at the reader's edge; ground.slant (off) runs the kerb along a layer's foot (it leans toward the
+  // reader as it leaves the gutter, like every V-fold layer), so a street layer can stand right on it
+  const kx = (u) => kerb + (ground.slant ? slope * u : 0);
+  g.fillStyle = pal.asphalt || '#55524C'; g.beginPath(); g.moveTo(-W / 2, 0); g.lineTo(kx(0), 0); g.lineTo(kx(D), D); g.lineTo(-W / 2, D); g.closePath(); g.fill();
+  for (let i = 0; i < 300; i++) { const u = r() * D; g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; g.fillRect(-W / 2 + r() * (kx(u) + W / 2), u, 0.004, 0.004); }
+  g.fillStyle = pal.kerb || '#CFC6B4'; g.beginPath(); g.moveTo(kx(0) - 0.012, 0); g.lineTo(kx(0) + 0.004, 0); g.lineTo(kx(D) + 0.004, D); g.lineTo(kx(D) - 0.012, D); g.closePath(); g.fill();
 });
 
 // ---------------------------------------------------------------- the patio in front: umbrella, table, chairs; a young tree in a planter

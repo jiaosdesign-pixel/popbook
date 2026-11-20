@@ -410,6 +410,16 @@ export function estate(ctx, s) {
           if (i === (bays - 1) / 2) { // door: arched surround, panelled door
             g.fillStyle = pal.trim; g.beginPath(); g.moveTo(x - 0.03, 0.013); g.lineTo(x - 0.03, 0.07); g.arc(x, 0.07, 0.03, Math.PI, 0, true); g.lineTo(x + 0.03, 0.013); g.fill();
             g.fillStyle = pal.door; g.beginPath(); g.moveTo(x - 0.021, 0.013); g.lineTo(x - 0.021, 0.07); g.arc(x, 0.07, 0.021, Math.PI, 0, true); g.lineTo(x + 0.021, 0.013); g.fill();
+            if (s.wreath) { // option wreath (off): a ring of greens with a red bow on the door
+              g.strokeStyle = pal.wreath || '#3E6A4D'; g.lineWidth = 0.007; g.beginPath(); g.arc(x, 0.06, 0.011, 0, 7); g.stroke();
+              g.fillStyle = pal.wreathBerry || '#C8392F'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(x + 0.011 * Math.cos(k + 0.4), 0.06 + 0.011 * Math.sin(k + 0.4), 0.0016, 0, 7); g.fill(); }
+              g.beginPath(); g.ellipse(x - 0.004, 0.05, 0.004, 0.0025, 0.5, 0, 7); g.ellipse(x + 0.004, 0.05, 0.004, 0.0025, -0.5, 0, 7); g.fill();
+            }
+            if (s.shutters) for (const sx of [-1, 1]) for (let j = 0; j < bays; j++) { // option shutters (a colour, off): beside every window
+              if (j === (bays - 1) / 2) continue;
+              const wx = bx(j);
+              g.fillStyle = s.shutters; g.fillRect(wx + sx * (bw / 2 + 0.005) - (sx < 0 ? 0.012 : 0), rows[0][0] - 0.004, 0.012, rows[0][1] + 0.008);
+            }
           } else win(g, x, rows[0][0], rows[0][1], true);
           win(g, x, rows[1][0], rows[1][1], true);
         }
