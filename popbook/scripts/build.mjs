@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node scripts/build.mjs <moment.json> [more.json ...] --out book.html [--title "A pop-up book"] [--author "Name"] [--theme day|night] [--credit <url for the Made with Popbook link>]
+// node scripts/build.mjs <moment.json> [more.json ...] --out book.html [--title "A pop-up book"] [--author "Name"] [--theme day|night] [--credit <url for the Made with Popbook link>] [--start oldest|newest]
 //
 // Builds ONE self-contained HTML file: the pop-up book engine, three.js, the fonts and your moment files, all inlined.
 // No server, no network, no install: double-click the file. Several moments become pages you turn (oldest first,
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); // the skill folder
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i > -1 ? args[i + 1] : d; };
-const flags = new Set(['--out', '--title', '--author', '--theme', '--credit']);
+const flags = new Set(['--out', '--title', '--author', '--theme', '--credit', '--start']);
 const inputs = args.filter((a, i) => !a.startsWith('--') && !flags.has(args[i - 1]));
 const out = opt('out');
 if (!inputs.length || !out) { console.error('usage: build.mjs <moment.json> [more.json ...] --out book.html [--title "..."] [--author "..."] [--theme day|night]'); process.exit(2); }
@@ -70,7 +70,8 @@ const theme = opt('theme', 'auto');
 const credit = opt('credit', 'https://jiao-design.vercel.app/playground/#popbook');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const importmap = { imports: Object.fromEntries([...mods].map(([n, s]) => [n, 'data:text/javascript;base64,' + b64(s)])) };
-const first = moments[moments.length - 1];
+const startOldest = opt('start', 'newest') === 'oldest'; // --start oldest: open on the first page (a story book), default the newest (a diary)
+const first = startOldest ? moments[0] : moments[moments.length - 1];
 
 const html = `<!doctype html>
 <html lang="en" data-theme="day">
@@ -163,7 +164,7 @@ const list = JSON.parse($('moments').textContent);
 const bad = [];
 const pages = list.filter((m) => { const e = validateMoment(m); if (e.length) { bad.push(m.id + ':\\n  - ' + e.join('\\n  - ')); console.error('[popbook] ' + m.id + ' skipped: ' + e.join(' | ')); } return !e.length; });
 if (bad.length) { const p = document.createElement('pre'); p.className = 'errors'; p.textContent = 'These pages have errors and were skipped:\\n' + bad.join('\\n'); $('book').after(p); }
-let idx = pages.length - 1, turning = false, book;
+let idx = ${startOldest ? 0 : 'pages.length - 1'}, turning = false, book;
 const q = new URLSearchParams(location.search);
 { const n = parseInt(q.get('page'), 10); if (n >= 0 && n < pages.length) idx = n; } // ?page=<n>: start on that page (0 = the oldest)
 if (q.has('embed')) html.classList.add('embed');
