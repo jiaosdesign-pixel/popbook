@@ -1,0 +1,488 @@
+{
+ "id": "santa",
+ "place": "Home",
+ "date": "2026-12-24",
+ "view": "side-bound V-fold panorama on Christmas Eve: a snowy tree line; the white house with its big front window cut away into the living room (tree, fireplace with stockings, cookies and milk), Santa's legs kicking out of the chimney, his sleigh and two reindeer parked on the ridge, lights round the roof; snowy shrubs strung with lights; a front yard with a lit tree, a snowman, a sled, two lit lawn reindeer and a pine in warm lights; path lanterns, a street lamp and a white picket fence strung with bulbs near the reader",
+ "caption": "Cookies out. Lights low. Santa down.",
+ "stamp": "Home · Dec 24 2026",
+ "palette": {
+  "cover": "#2E5B44",
+  "core": "#F4F1E8",
+  "stripes": [
+   "#375975",
+   "#DCC380",
+   "#365D45",
+   "#A44732",
+   "#B0BDC8",
+   "#EDEBE0"
+  ],
+  "ocean": "#7D8AA6",
+  "brick": "#F1EEE6",
+  "glass": "#2E3B48",
+  "roof": "#A9B0B5",
+  "walk": "#E4E9EC",
+  "walkLine": "rgba(0,0,0,0)",
+  "asphalt": "#5D5A55",
+  "kerb": "#DAD4C6",
+  "hedge": "#3F5A42",
+  "trees": "#2F5240",
+  "treeLight": "#5E7A55",
+  "treeDark": "#3F5838",
+  "trunk": "#6E5A44",
+  "wood": "#A37D56",
+  "woodDark": "#735A40",
+  "lamp": "#FFD08A",
+  "sun": "#E3C98E",
+  "moon": "#F2EEDF",
+  "moonShadow": "#5D6779",
+  "grassDark": "#6E8460",
+  "grassLight": "#A7B48C",
+  "figure": {
+   "coat": "#C9C3B5",
+   "coatBack": "#B3AD9F",
+   "scarf": "#3E5A73",
+   "legs": "#2E4157",
+   "legsBack": "#24364A",
+   "shoes": "#1A1A1A",
+   "skin": "#E2C3A7",
+   "hair": "#1E1A17",
+   "cheek": "#E0A890"
+  },
+  "bed": "#D8DEE3",
+  "shrub": "#4E7048",
+  "shrubDark": "#3A5638",
+  "shrubLight": "#7E9A62",
+  "path": "#CDBDA2",
+  "pathLine": "rgba(90,70,50,0.28)",
+  "chimney": "#94503A",
+  "trim": "#FBFAF5",
+  "stone": "#CFC6B4",
+  "door": "#8A5634",
+  "lampPost": "#2E2B27",
+  "lampGlass": "#F6E7BE",
+  "bulb": "#F3E3BF",
+  "bulbGlow": "#FFD08A",
+  "wire": "#3B342E",
+  "ribbon": "#E9CF8A",
+  "wreath": "#3E6A4D",
+  "wreathBerry": "#C8392F",
+  "coverInk": "#D8B866",
+  "grass": "#E2E7EA",
+  "snow": "#FBFCFD",
+  "snowShade": "#D3DCE4",
+  "shutter": "#2F4560",
+  "roomWall": "#E8C597",
+  "roomLine": "#D49F66",
+  "wainscot": "#B97F50",
+  "floor": "#9C6A44",
+  "rug": "#9E3A32",
+  "xmasTree": "#2F6A46",
+  "xmasTreeDark": "#1F4A33",
+  "santa": "#C23B32",
+  "santaDark": "#9E2B25",
+  "fur": "#FBF7EE",
+  "boot": "#1E1A17",
+  "santaSkin": "#EEC6A6",
+  "sack": "#7A5233",
+  "sackDark": "#5C3C24",
+  "gift": "#3E6A8E",
+  "mantel": "#F4EEE2",
+  "curtain": "#A3312B",
+  "cookie": "#C88A4C",
+  "hearthBrick": "#B0583F",
+  "stocking1": "#C23B32",
+  "stocking2": "#3E6A4D",
+  "stocking3": "#EDE6D6",
+  "bulbColors": [
+   "#F2C14E",
+   "#E0533F",
+   "#4F8FD8",
+   "#58B26A",
+   "#E58FB0"
+  ],
+  "reindeer": "#8A6244",
+  "reindeerLight": "#D8BC98",
+  "antler": "#E3D2B4",
+  "wicker": "#EFE6D2"
+ },
+ "book": {
+  "binding": "side",
+  "width": 1.5,
+  "depth": 1.05,
+  "nearPages": 4,
+  "farPages": 4,
+  "restAngle": 180,
+  "vTheta": 105,
+  "vGamma": 90
+ },
+ "ground": {
+  "preset": "cafe-side",
+  "kerb": -0.56,
+  "wall": 0.15,
+  "joints": false,
+  "path": 0.13,
+  "nightDim": 0.4
+ },
+ "camera": {
+  "yaw": 90,
+  "elevation": 22,
+  "fov": 30,
+  "frame": 0.8,
+  "lightYaw": -14
+ },
+ "light": {
+  "pool": 0.3,
+  "poolAt": [
+   -0.12,
+   0.34,
+   0
+  ],
+  "shadowRadius": 24,
+  "shadowIntensity": 0.42
+ },
+ "pieces": [
+  {
+   "id": "trees",
+   "kit": "vfold-wrap",
+   "role": "ground",
+   "inner": {
+    "kit": "estate",
+    "page": "far",
+    "width": 0.96,
+    "facadeH": 0.22,
+    "layers": [
+     {
+      "kind": "trees",
+      "u": 0.31,
+      "h": 0.37,
+      "x0": -0.95,
+      "x1": 0.95,
+      "color": "#2F5240",
+      "seed": 3,
+      "dip": [
+       -0.7,
+       0.2,
+       0.72
+      ]
+     },
+     {
+      "kind": "trees",
+      "u": 0.29,
+      "h": 0.28,
+      "x0": -0.95,
+      "x1": -0.5,
+      "color": "#3E6A4D",
+      "seed": 7,
+      "spires": 0.3,
+      "dip": [
+       -0.7,
+       0.2,
+       0.4
+      ]
+     },
+     {
+      "kind": "trees",
+      "u": 0.29,
+      "h": 0.26,
+      "x0": 0.52,
+      "x1": 0.95,
+      "color": "#365D45",
+      "seed": 11,
+      "spires": 0.3
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": 0.31,
+     "reach": [
+      0.96,
+      0.96
+     ],
+     "height": [
+      0.44,
+      0.44
+     ]
+    },
+    {
+     "x0": 0.29,
+     "reach": [
+      0.96,
+      0.96
+     ],
+     "height": [
+      0.33,
+      0.31
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sky",
+   "label": "Sun and moon",
+   "kit": "sky-dial",
+   "role": "sky",
+   "on": "trees",
+   "x0": 0.31,
+   "center": [
+    -0.7,
+    0.3
+   ],
+   "r": 0.13,
+   "cover": {
+    "style": "trees",
+    "decor": [
+     "snow"
+    ],
+    "lights": 11,
+    "snow": "snow"
+   }
+  },
+  {
+   "id": "house",
+   "label": "Santa in the chimney",
+   "kit": "santa-house",
+   "role": "hero",
+   "x0": 0.18,
+   "tab": {
+    "page": "near",
+    "u": 0.5
+   }
+  },
+  {
+   "id": "shrubs",
+   "kit": "vfold-wrap",
+   "role": "ground",
+   "inner": {
+    "kit": "shrub-bank",
+    "layers": [
+     {
+      "page": "far",
+      "u": 0.1,
+      "h": 0.075,
+      "x0": -0.64,
+      "x1": -0.34,
+      "seed": 4,
+      "spikes": false,
+      "blooms": [
+       "#FBFCFD",
+       "#EEF2F5"
+      ],
+      "bloomDensity": 320,
+      "color": "#3F5E45"
+     },
+     {
+      "page": "far",
+      "u": 0.1,
+      "h": 0.07,
+      "x0": 0.34,
+      "x1": 0.64,
+      "seed": 6,
+      "spikes": false,
+      "blooms": [
+       "#FBFCFD",
+       "#EEF2F5"
+      ],
+      "bloomDensity": 320,
+      "color": "#3F5E45"
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": 0.1,
+     "reach": [
+      0.65,
+      0.65
+     ],
+     "height": [
+      0.09,
+      0.09
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lights",
+   "kit": "string-lights-v",
+   "posts": [
+    {
+     "on": "shrubs",
+     "x": -0.62,
+     "h": 0.08,
+     "z": 0.01
+    },
+    {
+     "on": "shrubs",
+     "x": -0.36,
+     "h": 0.08,
+     "z": 0.01
+    },
+    {
+     "on": "shrubs",
+     "x": 0.36,
+     "h": 0.08,
+     "z": 0.01
+    },
+    {
+     "on": "shrubs",
+     "x": 0.62,
+     "h": 0.08,
+     "z": 0.01
+    }
+   ],
+   "strings": [
+    {
+     "from": 0,
+     "to": 1,
+     "bulbs": 16,
+     "sag": 0.02
+    },
+    {
+     "from": 2,
+     "to": 3,
+     "bulbs": 16,
+     "sag": 0.02
+    }
+   ]
+  },
+  {
+   "id": "yard",
+   "kit": "santa-yard",
+   "x0": -0.16
+  },
+  {
+   "id": "lamps",
+   "kit": "vfold-wrap",
+   "inner": {
+    "kit": "trail-lamps",
+    "layers": [
+     {
+      "page": "near",
+      "u": 0.05,
+      "x": -0.085,
+      "h": 0.05
+     },
+     {
+      "page": "near",
+      "u": 0.05,
+      "x": 0.085,
+      "h": 0.05
+     },
+     {
+      "page": "near",
+      "u": 0.27,
+      "x": -0.085,
+      "h": 0.05
+     },
+     {
+      "page": "near",
+      "u": 0.27,
+      "x": 0.085,
+      "h": 0.05
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": -0.05,
+     "reach": [
+      0.14,
+      0.14
+     ],
+     "height": [
+      0.12,
+      0.12
+     ]
+    },
+    {
+     "x0": -0.27,
+     "reach": [
+      0.14,
+      0.14
+     ],
+     "height": [
+      0.12,
+      0.12
+     ]
+    }
+   ],
+   "pools": [
+    {
+     "x": -0.085,
+     "x0": -0.05,
+     "w": 0.22,
+     "d": 0.18
+    },
+    {
+     "x": 0.085,
+     "x0": -0.05,
+     "w": 0.22,
+     "d": 0.18
+    },
+    {
+     "x": -0.085,
+     "x0": -0.27,
+     "w": 0.22,
+     "d": 0.18
+    },
+    {
+     "x": 0.085,
+     "x0": -0.27,
+     "w": 0.22,
+     "d": 0.18
+    }
+   ],
+   "poolStrength": 0.5,
+   "tie": "#E2E7EA"
+  },
+  {
+   "id": "lamp",
+   "kit": "vfold-wrap",
+   "inner": {
+    "kit": "trail-lamps",
+    "layers": [
+     {
+      "page": "near",
+      "u": 0.44,
+      "x": 0.36,
+      "h": 0.3
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": -0.44,
+     "reach": [
+      0.04,
+      0.42
+     ],
+     "height": [
+      0.01,
+      0.37
+     ]
+    }
+   ],
+   "pools": [
+    {
+     "x": 0.36,
+     "x0": -0.44,
+     "w": 0.24,
+     "d": 0.26,
+     "toward": -0.06
+    }
+   ],
+   "poolStrength": 0.5,
+   "tie": "#E2E7EA",
+   "tieReach": 0.03
+  }
+ ],
+ "idle": [
+  "Santa's legs kick in the chimney",
+  "snow falls in front of the house",
+  "the fire flickers",
+  "the lawn reindeer graze and look round",
+  "the reindeer on the roof nod",
+  "every string twinkles at night"
+ ]
+}

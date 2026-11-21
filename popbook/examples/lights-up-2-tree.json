@@ -1,0 +1,437 @@
+{
+ "id": "tree",
+ "place": "The tree lot",
+ "date": "2026-12-06",
+ "view": "side-bound V-fold panorama on a December afternoon: a tree line behind; on the left a tree lot, cut firs leaning on a wooden rack under a garland of big coloured bulbs, the figure in red plaid and a Santa hat, a hanging lot sign and small firs in buckets; on the right the way home, a white house with a wreath and lights along the eave, a hedge, a street lamp; on the street a small round red car with a fir strapped to the roof drives from the lot toward home (proposed)",
+ "caption": "The tree rode home on the roof.",
+ "stamp": "The tree lot · Dec 6 2026",
+ "palette": {
+  "cover": "#2E5B44",
+  "core": "#F4F1E8",
+  "stripes": [
+   "#375975",
+   "#DCC380",
+   "#365D45",
+   "#A44732",
+   "#B0BDC8",
+   "#EDEBE0"
+  ],
+  "ocean": "#7D8AA6",
+  "bay": "#A9B3C4",
+  "foam": "#EEF1F2",
+  "brick": "#F1EEE6",
+  "glass": "#2E3B48",
+  "roof": "#A9B0B5",
+  "walk": "#9AAB7C",
+  "walkLine": "rgba(0,0,0,0)",
+  "asphalt": "#5D5A55",
+  "kerb": "#DAD4C6",
+  "hedge": "#4F6A45",
+  "trees": "#2F5240",
+  "treeLight": "#6F8A55",
+  "treeDark": "#3F5838",
+  "trunk": "#6E5A44",
+  "wood": "#A37D56",
+  "woodDark": "#735A40",
+  "lamp": "#FFD08A",
+  "bridge": "#A44732",
+  "sun": "#E3C98E",
+  "moon": "#F2EEDF",
+  "moonShadow": "#5D6779",
+  "grassDark": "#6E8460",
+  "grassLight": "#A7B48C",
+  "figure": {
+   "coat": "#B8352E",
+   "coatBack": "#8E2A25",
+   "scarf": "#B8352E",
+   "plaidDark": "#2B1D1B",
+   "legs": "#2E4157",
+   "legsBack": "#24364A",
+   "shoes": "#1A1A1A",
+   "skin": "#E2C3A7",
+   "hair": "#1E1A17",
+   "cheek": "#E0A890",
+   "hat": "#C8392F",
+   "hatFur": "#F6F2EA"
+  },
+  "shrub": "#4E7048",
+  "shrubDark": "#3A5638",
+  "shrubLight": "#7E9A62",
+  "chimney": "#94503A",
+  "trim": "#FBFAF5",
+  "stone": "#CFC6B4",
+  "door": "#8A5634",
+  "lampPost": "#2E2B27",
+  "lampGlass": "#F6E7BE",
+  "bulb": "#F3E3BF",
+  "bulbGlow": "#FFD08A",
+  "wire": "#3B342E",
+  "wreath": "#3E6A4D",
+  "wreathBerry": "#C8392F",
+  "coverInk": "#D8B866",
+  "car": "#C23B30",
+  "carDark": "#8E2A24",
+  "carGlass": "#CBD1DD",
+  "carHub": "#E7D5BA",
+  "carTrim": "#EFE8DA",
+  "tire": "#26231F",
+  "driver": "#3A302B",
+  "fir": "#2F5A3F",
+  "firDark": "#1F3F2C",
+  "firLight": "#5E8C58",
+  "firAlt": "#3D6E4C",
+  "strap": "#C8392F",
+  "fairy": "#F6D27A",
+  "sawdust": "#CDB58E",
+  "bucket": "#B8403A",
+  "bucketAlt": "#E9CF8A",
+  "bucketRim": "#E9CF8A",
+  "signBoard": "#F3ECDD",
+  "signInk": "#A93A32",
+  "garland": [
+   "#E2503E",
+   "#F2C14E",
+   "#4E8F5A",
+   "#5C86C8",
+   "#F4EBD8"
+  ],
+  "lawnTie": "#8FA172",
+  "roadLine": "rgba(240,226,180,0.5)",
+  "path": "#CDBDA2"
+ },
+ "book": {
+  "binding": "side",
+  "width": 1.5,
+  "depth": 1.05,
+  "nearPages": 4,
+  "farPages": 4,
+  "restAngle": 180,
+  "vTheta": 105,
+  "vGamma": 90
+ },
+ "ground": {
+  "preset": "treelot-side",
+  "kerb": -0.405,
+  "back": 0.05,
+  "drive": [
+   0.6,
+   0.73
+  ],
+  "driveTo": 0.17
+ },
+ "camera": {
+  "yaw": 90,
+  "elevation": 22,
+  "fov": 30,
+  "frame": 0.8,
+  "lightYaw": -14
+ },
+ "light": {
+  "pool": 0.3,
+  "poolAt": [
+   -0.12,
+   0.34,
+   0
+  ],
+  "shadowRadius": 24,
+  "shadowIntensity": 0.42
+ },
+ "pieces": [
+  {
+   "id": "trees",
+   "kit": "vfold-wrap",
+   "role": "ground",
+   "inner": {
+    "kit": "estate",
+    "page": "far",
+    "width": 0.96,
+    "facadeH": 0.22,
+    "layers": [
+     {
+      "kind": "trees",
+      "u": 0.31,
+      "h": 0.37,
+      "x0": -0.95,
+      "x1": 0.95,
+      "color": "#2F5240",
+      "seed": 3,
+      "dip": [
+       -0.7,
+       0.2,
+       0.72
+      ]
+     },
+     {
+      "kind": "trees",
+      "u": 0.29,
+      "h": 0.28,
+      "x0": -0.95,
+      "x1": -0.5,
+      "color": "#3E6A4D",
+      "seed": 7,
+      "spires": 0.3,
+      "dip": [
+       -0.7,
+       0.2,
+       0.4
+      ]
+     },
+     {
+      "kind": "trees",
+      "u": 0.29,
+      "h": 0.26,
+      "x0": 0.52,
+      "x1": 0.95,
+      "color": "#365D45",
+      "seed": 11,
+      "spires": 0.3
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": 0.31,
+     "reach": [
+      0.96,
+      0.96
+     ],
+     "height": [
+      0.44,
+      0.44
+     ]
+    },
+    {
+     "x0": 0.29,
+     "reach": [
+      0.96,
+      0.96
+     ],
+     "height": [
+      0.33,
+      0.31
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sky",
+   "label": "Sun and moon",
+   "kit": "sky-dial",
+   "role": "sky",
+   "on": "trees",
+   "x0": 0.31,
+   "center": [
+    -0.7,
+    0.3
+   ],
+   "r": 0.13,
+   "cover": {
+    "style": "trees",
+    "decor": [
+     "snow"
+    ],
+    "lights": 11
+   }
+  },
+  {
+   "id": "house",
+   "kit": "vfold-wrap",
+   "inner": {
+    "kit": "estate",
+    "page": "far",
+    "x": 0.48,
+    "width": 0.46,
+    "facadeH": 0.22,
+    "bays": 5,
+    "wreath": true,
+    "shutters": "#2F4560",
+    "layers": [
+     {
+      "kind": "roof",
+      "u": 0.2,
+      "h": 0.37,
+      "pitch": 0.09,
+      "inset": 0.1,
+      "chimneys": [
+       0.12
+      ]
+     },
+     {
+      "kind": "facade",
+      "u": 0.18,
+      "h": 0.22
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": 0.2,
+     "reach": [
+      0.01,
+      0.74
+     ],
+     "height": [
+      0.01,
+      0.37
+     ]
+    },
+    {
+     "x0": 0.18,
+     "reach": [
+      0.01,
+      0.72
+     ],
+     "height": [
+      0.01,
+      0.23
+     ]
+    }
+   ],
+   "tie": "#8FA172",
+   "tieReach": 0.002
+  },
+  {
+   "id": "hedge",
+   "kit": "vfold-wrap",
+   "role": "ground",
+   "inner": {
+    "kit": "shrub-bank",
+    "layers": [
+     {
+      "page": "far",
+      "u": 0.11,
+      "h": 0.06,
+      "x0": 0.26,
+      "x1": 0.72,
+      "seed": 4,
+      "spikes": false,
+      "blooms": [
+       "#F4F1E8",
+       "#E8E3F2"
+      ],
+      "bloomDensity": 200
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": 0.11,
+     "reach": [
+      0.01,
+      0.73
+     ],
+     "height": [
+      0.01,
+      0.08
+     ]
+    }
+   ],
+   "tie": "#8FA172",
+   "tieReach": 0.002
+  },
+  {
+   "id": "lot",
+   "label": "Red car",
+   "kit": "tree-lot",
+   "role": "hero",
+   "x0": -0.42,
+   "lot": {
+    "x0": 0.02,
+    "span": [
+     -0.86,
+     -0.07
+    ],
+    "poleH": 0.26
+   },
+   "slot": [
+    0.06,
+    0.88
+   ],
+   "car": {
+    "scale": 1,
+    "standoff": 0.11
+   },
+   "sign": {
+    "x": -0.34,
+    "h": 0.13
+   },
+   "tab": {
+    "page": "near",
+    "u": 0.55
+   }
+  },
+  {
+   "id": "lamp",
+   "kit": "vfold-wrap",
+   "inner": {
+    "kit": "trail-lamps",
+    "layers": [
+     {
+      "page": "near",
+      "u": 0.14,
+      "x": 0.12,
+      "h": 0.3
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": -0.14,
+     "reach": [
+      0.01,
+      0.2
+     ],
+     "height": [
+      0.01,
+      0.37
+     ]
+    }
+   ],
+   "pools": [
+    {
+     "x": 0.1,
+     "x0": -0.14,
+     "w": 0.34,
+     "d": 0.26
+    }
+   ],
+   "poolStrength": 0.5,
+   "tie": "#CDB58E",
+   "tieReach": 0.002
+  },
+  {
+   "id": "lights",
+   "kit": "string-lights-v",
+   "posts": [
+    {
+     "on": "house",
+     "layer": 1,
+     "x": 0.27,
+     "h": 0.22,
+     "z": 0.008
+    },
+    {
+     "on": "house",
+     "layer": 1,
+     "x": 0.69,
+     "h": 0.22,
+     "z": 0.008
+    }
+   ],
+   "strings": [
+    {
+     "from": 0,
+     "to": 1,
+     "bulbs": 20,
+     "sag": 0.035
+    }
+   ]
+  }
+ ],
+ "idle": [
+  "the tree bobs on the car roof and the exhaust puffs",
+  "the garland bulbs swing",
+  "the figure waves",
+  "the string lights twinkle at night"
+ ]
+}

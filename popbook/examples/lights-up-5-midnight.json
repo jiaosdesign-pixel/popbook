@@ -1,0 +1,570 @@
+{
+ "id": "midnight",
+ "place": "Bay Bridge, San Francisco",
+ "date": "2026-12-31",
+ "view": "side-bound V-fold panorama on New Year's Eve: the San Francisco skyline across the bay (Salesforce Tower, the Transamerica Pyramid, Coit Tower on Telegraph Hill, Sutro Tower on the hills behind), paper fireworks over the city launched from two barges, the Bay Bridge's west span in front with its centre anchorage on the crease, a lit ferry crossing, a sailboat and a gull on the water, and a few friends on the near promenade by a post clock under string lights, seen from behind, looking up (proposed)",
+ "caption": "We counted down. The sky counted up.",
+ "stamp": "Bay Bridge, San Francisco · Dec 31 2026",
+ "palette": {
+  "cover": "#2E5B44",
+  "coverInk": "#D8B866",
+  "core": "#F4F1E8",
+  "stripes": [
+   "#375975",
+   "#DCC380",
+   "#365D45",
+   "#A44732",
+   "#B0BDC8",
+   "#EDEBE0"
+  ],
+  "lamp": "#FFD08A",
+  "ocean": "#2F5F95",
+  "bay": "#41709F",
+  "showWater": "#3E6B99",
+  "foam": "#E8EEF2",
+  "wetSand": "#B7AC97",
+  "shoulder": "#CFC6B4",
+  "asphalt": "#C3B8A5",
+  "trailLine": "rgba(0,0,0,0)",
+  "grass": "#5E7F55",
+  "grassDark": "#4A6A45",
+  "grassLight": "#8FA676",
+  "tuft": "#6E8A5E",
+  "sun": "#E3C98E",
+  "moon": "#F2EEDF",
+  "moonShadow": "#5D6779",
+  "hull": "#FAF9F5",
+  "sail": "#FAF9F5",
+  "sail2": "#EDEBE0",
+  "mast": "#5A4E44",
+  "gullWing": "#E4E1DA",
+  "gullBody": "#F7F5F0",
+  "gullBeak": "#E0A23C",
+  "gullTip": "#2E2E2E",
+  "signWhite": "#F1EEE4",
+  "bayBridge": "#BAC1C8",
+  "bayBridgeDark": "#7D8790",
+  "bayDeck": "#8C959E",
+  "cable": "#A4ADB6",
+  "pier": "#CFC8BA",
+  "rail": "#37444D",
+  "lampPost": "#2E2B27",
+  "lampGlass": "#F6E7BE",
+  "barge": "#3B3F45",
+  "tab": "#C8392F",
+  "figure": {
+   "coat": "#C9C3B5",
+   "coatBack": "#B3AD9F",
+   "scarf": "#3E5A73",
+   "legs": "#2E4157",
+   "legsBack": "#24364A",
+   "shoes": "#1A1A1A",
+   "skin": "#E2C3A7",
+   "hair": "#1E1A17",
+   "cheek": "#E0A890"
+  },
+  "bulb": "#F3E3BF",
+  "bulbGlow": "#FFD08A",
+  "wire": "#3B342E",
+  "ferryBand": "#2F4E86"
+ },
+ "book": {
+  "binding": "side",
+  "width": 1.5,
+  "depth": 1.05,
+  "nearPages": 4,
+  "farPages": 4,
+  "restAngle": 180,
+  "vTheta": 105,
+  "vGamma": 90
+ },
+ "ground": {
+  "preset": "baytrail-side",
+  "shore": -0.41,
+  "trail": {
+   "x": -0.505,
+   "w": 0.11,
+   "bend": 0
+  },
+  "nightDim": 0.35
+ },
+ "camera": {
+  "yaw": 90,
+  "elevation": 22,
+  "fov": 30,
+  "frame": 0.8,
+  "lightYaw": -14
+ },
+ "light": {
+  "pool": 0.3,
+  "poolAt": [
+   -0.12,
+   0.34,
+   0
+  ],
+  "shadowRadius": 24,
+  "shadowIntensity": 0.42
+ },
+ "pieces": [
+  {
+   "id": "show",
+   "label": "Fireworks",
+   "kit": "fireworks",
+   "role": "hero",
+   "city": {
+    "x0": 0.34,
+    "reach": [
+     0.92,
+     0.92
+    ],
+    "blocks": [
+     [
+      -0.78,
+      0.62,
+      0.14,
+      "hill",
+      0
+     ],
+     [
+      -0.42,
+      0.26,
+      0.3,
+      "sutro",
+      0
+     ],
+     [
+      -0.05,
+      0.5,
+      0.1,
+      "hill",
+      0
+     ],
+     [
+      0.55,
+      0.62,
+      0.09,
+      "hill",
+      0
+     ],
+     [
+      -0.21,
+      0.05,
+      0.2,
+      "box",
+      0
+     ],
+     [
+      0.06,
+      0.045,
+      0.23,
+      "box",
+      0
+     ],
+     [
+      0.2,
+      0.05,
+      0.21,
+      "stepped",
+      0
+     ],
+     [
+      0.34,
+      0.04,
+      0.18,
+      "box",
+      0
+     ],
+     [
+      -0.84,
+      0.06,
+      0.05
+     ],
+     [
+      -0.6,
+      0.045,
+      0.1
+     ],
+     [
+      -0.53,
+      0.04,
+      0.16,
+      "slant"
+     ],
+     [
+      -0.47,
+      0.05,
+      0.2
+     ],
+     [
+      -0.4,
+      0.045,
+      0.14
+     ],
+     [
+      -0.33,
+      0.05,
+      0.22,
+      "stepped"
+     ],
+     [
+      -0.26,
+      0.055,
+      0.27,
+      "slant"
+     ],
+     [
+      -0.17,
+      0.062,
+      0.39,
+      "crown"
+     ],
+     [
+      -0.09,
+      0.05,
+      0.24
+     ],
+     [
+      -0.035,
+      0.045,
+      0.29,
+      "spire"
+     ],
+     [
+      0.03,
+      0.055,
+      0.25,
+      "stepped"
+     ],
+     [
+      0.1,
+      0.05,
+      0.2
+     ],
+     [
+      0.165,
+      0.05,
+      0.27
+     ],
+     [
+      0.235,
+      0.045,
+      0.17
+     ],
+     [
+      0.3,
+      0.056,
+      0.33,
+      "pyramid"
+     ],
+     [
+      0.365,
+      0.05,
+      0.15
+     ],
+     [
+      0.43,
+      0.06,
+      0.11
+     ],
+     [
+      0.62,
+      0.3,
+      0.2,
+      "coit"
+     ],
+     [
+      0.8,
+      0.2,
+      0.08,
+      "hill"
+     ]
+    ]
+   },
+   "show": {
+    "x0": 0,
+    "reach": [
+     0.8,
+     0.8
+    ],
+    "barges": [
+     -0.32,
+     0.3
+    ],
+    "bursts": [
+     {
+      "x": -0.42,
+      "y": 0.44,
+      "r": 0.12,
+      "kind": "chrys",
+      "colors": [
+       "#8C95F7",
+       "#D6D9FF",
+       "#FFFFFF"
+      ]
+     },
+     {
+      "x": -0.18,
+      "y": 0.6,
+      "r": 0.13,
+      "kind": "peony",
+      "colors": [
+       "#F6F2E6",
+       "#F3D79A",
+       "#FFF6E0"
+      ]
+     },
+     {
+      "x": -0.27,
+      "y": 0.31,
+      "r": 0.1,
+      "kind": "willow",
+      "colors": [
+       "#F3A24A",
+       "#FFD27A",
+       "#FFF1C9"
+      ]
+     },
+     {
+      "x": -0.5,
+      "y": 0.66,
+      "r": 0.085,
+      "kind": "ring",
+      "colors": [
+       "#F2C14E",
+       "#FFFFFF",
+       "#FFE7A8"
+      ]
+     },
+     {
+      "x": 0.12,
+      "y": 0.5,
+      "r": 0.115,
+      "kind": "chrys",
+      "colors": [
+       "#EC5A4C",
+       "#FFFFFF",
+       "#FFD0C0"
+      ]
+     },
+     {
+      "x": 0.33,
+      "y": 0.65,
+      "r": 0.1,
+      "kind": "ring",
+      "colors": [
+       "#E35BA5",
+       "#F7B6D7",
+       "#FFFFFF"
+      ]
+     },
+     {
+      "x": 0.42,
+      "y": 0.4,
+      "r": 0.125,
+      "kind": "chrys",
+      "colors": [
+       "#7B86F0",
+       "#E86AB0",
+       "#FFFFFF"
+      ]
+     },
+     {
+      "x": 0.62,
+      "y": 0.55,
+      "r": 0.105,
+      "kind": "peony",
+      "colors": [
+       "#EE7FB8",
+       "#FFD1E6",
+       "#FFFFFF"
+      ]
+     },
+     {
+      "x": 0.6,
+      "y": 0.3,
+      "r": 0.08,
+      "kind": "willow",
+      "colors": [
+       "#F7C76B",
+       "#FFE39A",
+       "#FFFFFF"
+      ]
+     }
+    ],
+    "rest": [
+     0,
+     4,
+     7
+    ]
+   },
+   "bridge": {
+    "x0": -0.12,
+    "reach": [
+     0.88,
+     0.88
+    ],
+    "towers": [
+     0.25,
+     0.56
+    ],
+    "towerH": 0.4,
+    "deckH": 0.095,
+    "cars": 8,
+    "ferry": {
+     "range": [
+      0.16,
+      0.74
+     ],
+     "z": 0.075
+    }
+   },
+   "crowd": {
+    "x0": -0.44,
+    "reach": [
+     0.62,
+     0.78
+    ],
+    "lamps": [
+     {
+      "x": -0.55,
+      "h": 0.25
+     },
+     {
+      "x": 0.68,
+      "h": 0.25
+     }
+    ],
+    "clock": {
+     "x": 0.5,
+     "h": 0.2,
+     "r": 0.042
+    },
+    "people": [
+     {
+      "x": -0.2,
+      "h": 0.165,
+      "style": "hat",
+      "coat": "#3B4A63",
+      "coatBack": "#2F3C52",
+      "hat": "#B8403A",
+      "hatBand": "#E9E3D6",
+      "legs": "#2B2F38",
+      "hair": "#3A2A20",
+      "scarf": "#D9B44A"
+     },
+     {
+      "x": 0.14,
+      "h": 0.17,
+      "me": true,
+      "style": "long",
+      "pose": "point"
+     },
+     {
+      "x": 0.265,
+      "h": 0.178,
+      "style": "short",
+      "coat": "#A27B52",
+      "coatBack": "#8C6844",
+      "legs": "#3A3F48",
+      "hair": "#4A3326",
+      "scarf": "#7A2E33",
+      "pose": "hold"
+     },
+     {
+      "x": 0.335,
+      "h": 0.1,
+      "style": "hat",
+      "coat": "#E0B23C",
+      "coatBack": "#C99A2C",
+      "hat": "#2F6A8A",
+      "hatBand": "#F1EEE4",
+      "legs": "#3E5F8A",
+      "hair": "#4A3326",
+      "scarf": false,
+      "pose": "reach"
+     }
+    ]
+   },
+   "tab": {
+    "page": "near",
+    "u": 0.5
+   }
+  },
+  {
+   "id": "sky",
+   "label": "Sun and moon",
+   "kit": "sky-dial",
+   "role": "sky",
+   "on": "show",
+   "x0": 0.34,
+   "center": [
+    -0.8,
+    0.16
+   ],
+   "r": 0.115,
+   "cover": {
+    "style": "hill",
+    "color": "#8C9C8B",
+    "drop": 3,
+    "base": 0,
+    "decor": [],
+    "lights": 5,
+    "width": 2.6,
+    "night": "#4A5E74"
+   }
+  },
+  {
+   "id": "water",
+   "kit": "vfold-layer",
+   "x0": -0.28,
+   "reach": [
+    0.6,
+    0.74
+   ],
+   "bands": [
+    {
+     "kind": "waves",
+     "from": -0.6,
+     "to": 0.74,
+     "h": 0.022,
+     "amp": 0.006,
+     "len": 0.22,
+     "phase": 0.4,
+     "color": "#3C6A9A",
+     "z": 0
+    }
+   ]
+  },
+  {
+   "id": "boat",
+   "label": "Sailboat",
+   "kit": "layer-slider",
+   "on": "water",
+   "x0": -0.28,
+   "slot": [
+    -0.56,
+    -0.1
+   ],
+   "at": -0.42,
+   "y": 0.02,
+   "h": 0.1,
+   "drift": 0.08
+  },
+  {
+   "id": "gull",
+   "label": "Gull",
+   "kit": "coil-gull",
+   "on": "water",
+   "x0": -0.28,
+   "x": 0.6,
+   "h": 0.2,
+   "scale": 2.2
+  }
+ ],
+ "idle": [
+  "traffic crosses the bridge and a ferry crosses the bay, lights on at night",
+  "the sailboat drifts, the gull bobs on its coil",
+  "at night bursts go off over the city and reflect on the water; the suspenders' light pattern runs, beacons blink",
+  "by day a tap sends a flock of gulls up off the water"
+ ]
+}

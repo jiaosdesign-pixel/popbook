@@ -1,0 +1,706 @@
+{
+ "id": "inflatables",
+ "place": "Eucalyptus Avenue, San Carlos",
+ "date": "2026-12-13",
+ "view": "side-bound V-fold panorama of Eucalyptus Avenue on a December night: a tree line behind; a row of houses curving round the street, two set back either side and two more forward at the ends, each with lit windows, a porch lamp and at most one modest string; between them the house that goes all out: coloured bulbs up the roof and a star, icicle lights, a yard tree hung with giant ornaments, cone trees of light, blow-up inflatables behind a lit picket fence; next door a lone little snowman; hedges, mailboxes, two street lamps, a parked car and kerbside trees; the figure under a street lamp, a family of lookers on the sidewalk, and a car of lookers creeping up the street",
+ "caption": "The whole street knows who won December.",
+ "stamp": "Eucalyptus Avenue, San Carlos · Dec 13 2026",
+ "palette": {
+  "cover": "#2E5B44",
+  "core": "#F4F1E8",
+  "stripes": [
+   "#375975",
+   "#DCC380",
+   "#365D45",
+   "#A44732",
+   "#B0BDC8",
+   "#EDEBE0"
+  ],
+  "brick": "#F1EEE6",
+  "glass": "#2E3B48",
+  "roof": "#A9B0B5",
+  "walk": "#9AAB7C",
+  "walkLine": "rgba(0,0,0,0)",
+  "asphalt": "#5D5A55",
+  "kerb": "#DAD4C6",
+  "hedge": "#4F6A45",
+  "trees": "#2F5240",
+  "treeLight": "#6F8A55",
+  "treeDark": "#3F5838",
+  "trunk": "#6E5A44",
+  "wood": "#A37D56",
+  "woodDark": "#735A40",
+  "lamp": "#FFD08A",
+  "sun": "#E3C98E",
+  "moon": "#F2EEDF",
+  "moonShadow": "#5D6779",
+  "grassDark": "#6E8460",
+  "grassLight": "#A7B48C",
+  "figure": {
+   "coat": "#C9C3B5",
+   "coatBack": "#B3AD9F",
+   "scarf": "#3E5A73",
+   "legs": "#2E4157",
+   "legsBack": "#24364A",
+   "shoes": "#1A1A1A",
+   "skin": "#E2C3A7",
+   "hair": "#1E1A17",
+   "cheek": "#E0A890"
+  },
+  "bed": "#5F7A4E",
+  "shrub": "#4E7048",
+  "shrubDark": "#3A5638",
+  "shrubLight": "#7E9A62",
+  "path": "#CDBDA2",
+  "pathLine": "rgba(90,70,50,0.28)",
+  "chimney": "#94503A",
+  "trim": "#FBFAF5",
+  "stone": "#CFC6B4",
+  "door": "#8A5634",
+  "lampPost": "#2E2B27",
+  "lampGlass": "#F6E7BE",
+  "bulb": "#F3E3BF",
+  "bulbGlow": "#FFD08A",
+  "wire": "#3B342E",
+  "wreath": "#3E6A4D",
+  "wreathBerry": "#C8392F",
+  "coverInk": "#D8B866",
+  "ocean": "#7D8AA6",
+  "yardTree": "#3D6346",
+  "fence": "#F6F3EA",
+  "cord": "#E07A2E",
+  "car": "#4D6B8A",
+  "carDark": "#36506B",
+  "truckGlass": "#2C3742"
+ },
+ "book": {
+  "binding": "side",
+  "width": 1.5,
+  "depth": 1.05,
+  "nearPages": 4,
+  "farPages": 4,
+  "restAngle": 180,
+  "vTheta": 105,
+  "vGamma": 90
+ },
+ "ground": {
+  "preset": "cafe-side",
+  "kerb": -0.465,
+  "slant": true,
+  "wall": 0.09,
+  "joints": false,
+  "path": 0.13
+ },
+ "camera": {
+  "yaw": 90,
+  "elevation": 22,
+  "fov": 30,
+  "frame": 0.8,
+  "lightYaw": -14
+ },
+ "light": {
+  "pool": 0.3,
+  "poolAt": [
+   -0.12,
+   0.34,
+   0
+  ],
+  "shadowRadius": 24,
+  "shadowIntensity": 0.42
+ },
+ "pieces": [
+  {
+   "id": "trees",
+   "kit": "vfold-wrap",
+   "role": "ground",
+   "inner": {
+    "kit": "estate",
+    "page": "far",
+    "width": 0.96,
+    "facadeH": 0.22,
+    "layers": [
+     {
+      "kind": "trees",
+      "u": 0.31,
+      "h": 0.37,
+      "x0": -0.95,
+      "x1": 0.95,
+      "color": "#2F5240",
+      "seed": 3,
+      "dip": [
+       -0.7,
+       0.2,
+       0.72
+      ]
+     },
+     {
+      "kind": "trees",
+      "u": 0.29,
+      "h": 0.28,
+      "x0": -0.95,
+      "x1": -0.5,
+      "color": "#3E6A4D",
+      "seed": 7,
+      "spires": 0.3,
+      "dip": [
+       -0.7,
+       0.2,
+       0.4
+      ]
+     },
+     {
+      "kind": "trees",
+      "u": 0.29,
+      "h": 0.26,
+      "x0": 0.52,
+      "x1": 0.95,
+      "color": "#365D45",
+      "seed": 11,
+      "spires": 0.3
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": 0.31,
+     "reach": [
+      0.96,
+      0.96
+     ],
+     "height": [
+      0.44,
+      0.44
+     ]
+    },
+    {
+     "x0": 0.29,
+     "reach": [
+      0.96,
+      0.96
+     ],
+     "height": [
+      0.33,
+      0.31
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sky",
+   "label": "Sun and moon",
+   "kit": "sky-dial",
+   "role": "sky",
+   "on": "trees",
+   "x0": 0.31,
+   "center": [
+    -0.7,
+    0.3
+   ],
+   "r": 0.13,
+   "cover": {
+    "style": "trees",
+    "decor": [
+     "snow"
+    ],
+    "lights": 11
+   }
+  },
+  {
+   "id": "neighbours",
+   "kit": "vfold-wrap",
+   "inner": [
+    {
+     "kit": "estate",
+     "page": "far",
+     "x": -0.47,
+     "width": 0.28,
+     "facadeH": 0.2,
+     "bays": 3,
+     "wreath": true,
+     "colors": {
+      "brick": "#DCD8C4",
+      "roof": "#9A8F80",
+      "door": "#4E6A5A",
+      "trim": "#FBFAF5"
+     },
+     "layers": [
+      {
+       "kind": "roof",
+       "u": 0.275,
+       "h": 0.35,
+       "pitch": 0.09,
+       "inset": 0.08,
+       "chimneys": [
+        -0.06
+       ]
+      },
+      {
+       "kind": "facade",
+       "u": 0.255,
+       "h": 0.2
+      }
+     ]
+    },
+    {
+     "kit": "estate",
+     "page": "far",
+     "x": 0.47,
+     "width": 0.28,
+     "facadeH": 0.2,
+     "bays": 3,
+     "colors": {
+      "brick": "#E9DCC6",
+      "roof": "#8F8A86",
+      "door": "#5A4A6A",
+      "trim": "#FBFAF5"
+     },
+     "layers": [
+      {
+       "kind": "roof",
+       "u": 0.275,
+       "h": 0.35,
+       "pitch": 0.09,
+       "inset": 0.08,
+       "chimneys": [
+        0.07
+       ]
+      },
+      {
+       "kind": "facade",
+       "u": 0.255,
+       "h": 0.2
+      }
+     ]
+    },
+    {
+     "kit": "estate",
+     "page": "far",
+     "x": -0.78,
+     "width": 0.26,
+     "facadeH": 0.2,
+     "bays": 3,
+     "colors": {
+      "brick": "#C9D3DC",
+      "roof": "#8A8F96",
+      "door": "#7A3B3B",
+      "trim": "#FBFAF5"
+     },
+     "layers": [
+      {
+       "kind": "roof",
+       "u": 0.085,
+       "h": 0.34,
+       "pitch": 0.08,
+       "inset": 0.07,
+       "chimneys": []
+      },
+      {
+       "kind": "facade",
+       "u": 0.065,
+       "h": 0.2
+      }
+     ]
+    },
+    {
+     "kit": "estate",
+     "page": "far",
+     "x": 0.78,
+     "width": 0.26,
+     "facadeH": 0.2,
+     "bays": 3,
+     "wreath": true,
+     "colors": {
+      "brick": "#EBE2C0",
+      "roof": "#94877A",
+      "door": "#3E5A73",
+      "trim": "#FBFAF5"
+     },
+     "layers": [
+      {
+       "kind": "roof",
+       "u": 0.085,
+       "h": 0.34,
+       "pitch": 0.08,
+       "inset": 0.07,
+       "chimneys": [
+        -0.06
+       ]
+      },
+      {
+       "kind": "facade",
+       "u": 0.065,
+       "h": 0.2
+      }
+     ]
+    }
+   ],
+   "fold": [
+    {
+     "x0": 0.275,
+     "reach": [
+      0.64,
+      0.64
+     ],
+     "height": [
+      0.35,
+      0.35
+     ]
+    },
+    {
+     "x0": 0.255,
+     "reach": [
+      0.62,
+      0.62
+     ],
+     "height": [
+      0.21,
+      0.21
+     ]
+    },
+    {
+     "x0": 0.085,
+     "reach": [
+      0.94,
+      0.94
+     ],
+     "height": [
+      0.34,
+      0.34
+     ]
+    },
+    {
+     "x0": 0.065,
+     "reach": [
+      0.92,
+      0.92
+     ],
+     "height": [
+      0.21,
+      0.21
+     ]
+    }
+   ]
+  },
+  {
+   "id": "house",
+   "kit": "vfold-wrap",
+   "inner": {
+    "kit": "estate",
+    "page": "far",
+    "x": 0,
+    "width": 0.52,
+    "facadeH": 0.24,
+    "bays": 5,
+    "wreath": true,
+    "colors": {
+     "brick": "#D6D4E2",
+     "roof": "#7C8088",
+     "door": "#8A3A34",
+     "trim": "#FBFAF5"
+    },
+    "layers": [
+     {
+      "kind": "roof",
+      "u": 0.245,
+      "h": 0.42,
+      "pitch": 0.11,
+      "inset": 0.12,
+      "chimneys": [
+       0.17
+      ]
+     },
+     {
+      "kind": "facade",
+      "u": 0.225,
+      "h": 0.24
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": 0.245,
+     "reach": [
+      0.3,
+      0.3
+     ],
+     "height": [
+      0.42,
+      0.42
+     ]
+    },
+    {
+     "x0": 0.225,
+     "reach": [
+      0.27,
+      0.27
+     ],
+     "height": [
+      0.25,
+      0.25
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hedges",
+   "kit": "vfold-wrap",
+   "role": "ground",
+   "inner": {
+    "kit": "shrub-bank",
+    "layers": [
+     {
+      "page": "near",
+      "u": 0.22,
+      "h": 0.06,
+      "x0": -0.98,
+      "x1": -0.66,
+      "seed": 5,
+      "color": "#4E6A45"
+     },
+     {
+      "page": "near",
+      "u": 0.22,
+      "h": 0.055,
+      "x0": 0.66,
+      "x1": 0.98,
+      "seed": 8,
+      "color": "#4E6A45"
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": -0.22,
+     "reach": [
+      0.99,
+      0.99
+     ],
+     "height": [
+      0.075,
+      0.075
+     ]
+    }
+   ]
+  },
+  {
+   "id": "show",
+   "label": "Extension cord",
+   "kit": "inflatables",
+   "role": "hero",
+   "house": {
+    "on": "house",
+    "roof": 0,
+    "facade": 1,
+    "x": 0,
+    "width": 0.52,
+    "facadeH": 0.24,
+    "pitch": 0.11,
+    "inset": 0.12,
+    "bays": 5
+   },
+   "yard": {
+    "x0": 0.1
+   },
+   "lawn": {
+    "x0": -0.07,
+    "blowups": [
+     {
+      "kind": "snowman",
+      "x": -0.36,
+      "h": 0.22
+     },
+     {
+      "kind": "snowman",
+      "x": -0.2,
+      "h": 0.13,
+      "hat": "green"
+     },
+     {
+      "kind": "santa",
+      "x": 0.22,
+      "h": 0.24
+     },
+     {
+      "kind": "reindeer",
+      "x": 0.42,
+      "h": 0.16,
+      "dir": -1
+     },
+     {
+      "kind": "snowman",
+      "x": 0.8,
+      "h": 0.1,
+      "hat": "green",
+      "rival": true
+     }
+    ]
+   },
+   "street": {
+    "x0": -0.48,
+    "slot": [
+     0.06,
+     0.88
+    ],
+    "parked": {
+     "x": -0.72,
+     "color": "#8E8A80",
+     "dark": "#6E6A62"
+    },
+    "mailboxes": [
+     {
+      "x": -0.53,
+      "color": "#2E2E30"
+     },
+     {
+      "x": 0.66,
+      "color": "#5E6E7A",
+      "bow": true
+     }
+    ],
+    "lookers": {
+     "x": 0.5
+    },
+    "trees": [
+     {
+      "x": -0.9,
+      "h": 0.32,
+      "w": 0.15
+     },
+     {
+      "x": 0.9,
+      "h": 0.3,
+      "w": 0.14,
+      "lit": false
+     }
+    ]
+   },
+   "tab": {
+    "page": "near",
+    "u": 0.5
+   },
+   "neighbours": {
+    "strings": [
+     {
+      "on": "neighbours",
+      "layer": 1,
+      "x0": -0.6,
+      "x1": -0.34,
+      "y": 0.193,
+      "c": "#FFE3A6"
+     },
+     {
+      "on": "neighbours",
+      "layer": 3,
+      "x0": 0.66,
+      "x1": 0.9,
+      "y": 0.193,
+      "c": "#CFE0FF",
+      "span": 0.04
+     },
+     {
+      "on": "hedges",
+      "layer": 0,
+      "x0": -0.95,
+      "x1": -0.7,
+      "y": 0.05,
+      "c": "#FFE3A6",
+      "step": 0.016,
+      "span": 0.06
+     }
+    ],
+    "porches": [
+     {
+      "on": "neighbours",
+      "layer": 1,
+      "x": -0.435,
+      "y": 0.085
+     },
+     {
+      "on": "neighbours",
+      "layer": 1,
+      "x": 0.505,
+      "y": 0.085
+     },
+     {
+      "on": "neighbours",
+      "layer": 3,
+      "x": -0.745,
+      "y": 0.085
+     },
+     {
+      "on": "neighbours",
+      "layer": 3,
+      "x": 0.815,
+      "y": 0.085
+     }
+    ]
+   }
+  },
+  {
+   "id": "lamp",
+   "kit": "vfold-wrap",
+   "inner": {
+    "kit": "trail-lamps",
+    "layers": [
+     {
+      "page": "near",
+      "u": 0.44,
+      "x": -0.4,
+      "h": 0.3
+     },
+     {
+      "page": "near",
+      "u": 0.44,
+      "x": 0.72,
+      "h": 0.3
+     }
+    ]
+   },
+   "fold": [
+    {
+     "x0": -0.44,
+     "reach": [
+      0.46,
+      0.78
+     ],
+     "height": [
+      0.37,
+      0.37
+     ]
+    }
+   ],
+   "pools": [
+    {
+     "x": -0.36,
+     "x0": -0.44,
+     "w": 0.4,
+     "d": 0.3
+    },
+    {
+     "x": 0.68,
+     "x0": -0.44,
+     "w": 0.4,
+     "d": 0.3
+    }
+   ],
+   "poolStrength": 0.5,
+   "tie": "#9AAB7C",
+   "tieReach": 0.03
+  },
+  {
+   "id": "me",
+   "kit": "layer-figure",
+   "on": "show",
+   "layer": 2,
+   "x": -0.3,
+   "height": 0.17,
+   "behind": 0.03
+  }
+ ],
+ "idle": [
+  "the car of lookers creeps up, stops for a photo, turns and drives off",
+  "ornaments turn on their threads",
+  "inflatables sway once they are up",
+  "lights twinkle at night"
+ ]
+}
