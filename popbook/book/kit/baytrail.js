@@ -230,6 +230,14 @@ export function shrubBank(ctx, s) {
         }
       }
     }, { edge: col, depth: 0.004, px: 1000 });
+    // option night (a palette key or hex, off): the printed face tints toward it as the lamps come on (snow goes moonlit)
+    // a light multiply toward it plus a faint glow of it, so the snow reads that blue-grey under the moon while the green
+    // under it stays a hedge (a plain multiply crushes the green to navy); nightGlow (0.16) sets the glow
+    if (ly.night) {
+      const fm = [].concat(mesh.material)[0], nc = new THREE.Color(pal[ly.night] || ly.night), mul = new THREE.Color('#ffffff').lerp(nc, 0.35), wc = new THREE.Color('#ffffff');
+      fm.emissive.copy(nc);
+      ctx.lamp((k) => { fm.color.copy(wc).lerp(mul, k); fm.emissiveIntensity = (ly.nightGlow ?? 0.16) * k; });
+    }
     parts.push(wallPart(new THREE.Group().add(mesh), page, 0, ly.u), aoPart(page, ly.x0, ly.x1, ly.u, 0.04, 0.32));
   });
   return { parts };

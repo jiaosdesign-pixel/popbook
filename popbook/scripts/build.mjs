@@ -213,7 +213,7 @@ function paint() {
   const m = pages[idx]; if (!m) return;
   $('line').textContent = (m.caption || '').trim(); $('line').hidden = !$('line').textContent;
   // the date once: on the open tab when the book has tabs (as the site does), else in the place line
-  $('place').textContent = (pages.length > 1 ? [m.place] : [m.place, short(m)]).filter(Boolean).join(' \\u00b7 ');
+  $('place').textContent = (pages.length > 1 ? [m.place] : [m.place, short(m).replace(/ /g, '\\u00a0')]).filter(Boolean).join('\\u00a0\\u00b7 '); // the date never breaks across lines on a phone
   [...$('tabs').querySelectorAll('.tab')].forEach((b, i) => i === idx ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('tabs-nav').classList.toggle('busy', turning);
   fitTabs();
