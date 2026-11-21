@@ -109,11 +109,18 @@ function makeTruck(pal, sc) {
     root.add(wg); wheels.push(wg);
   }
   // lights: a headlight glow ahead of the nose, a small red glow at the back (night only)
-  const head = glowSprite('#FFE2A8', 0.08); head.position.set(x1 + 0.006, 0.055, 0.012); root.add(head);
-  const beam = glowSprite('#FFE9BE', 0.16); beam.position.set(x1 + 0.06, 0.04, 0.01); beam.scale.set(0.2, 0.07, 1); root.add(beam);
-  const tail = glowSprite('#FF5A40', 0.045); tail.position.set(x0 - 0.004, 0.037, 0.012); root.add(tail);
+  const head = glowSprite('#FFE2A8', 0.1); head.position.set(x1 + 0.006, 0.055, 0.012); root.add(head);
+  const beam = glowSprite('#FFE9BE', 0.16); beam.position.set(x1 + 0.08, 0.04, 0.01); beam.scale.set(0.26, 0.08, 1); root.add(beam);
+  const tail = glowSprite('#FF5A40', 0.06); tail.position.set(x0 - 0.004, 0.037, 0.012); root.add(tail);
+  // amber marker lamps at the roof corners and a warm light in the cab (the driver reads the next address)
+  const markers = [];
+  for (const mx of [x0 + 0.006, x1 - cab - 0.01]) {
+    const lamp = card(ellipse(mx, H + 0.003, 0.004, 0.003), { color: '#E9A23B', depth: 0.003, curveSegments: 8 }); lamp.position.z = 0.002; root.add(lamp);
+    const gl = glowSprite('#FFB54A', 0.035); gl.position.set(mx, H + 0.003, 0.01); root.add(gl); markers.push(gl);
+  }
+  const cabGlow = glowSprite('#FFD79A', 0.06); cabGlow.position.set(x1 - cab - 0.006, 0.098, 0.006); root.add(cabGlow);
   root.scale.setScalar(sc);
-  return { root, wheels, r: r * sc, lights: { head, beam, tail } };
+  return { root, wheels, r: r * sc, lights: { head, beam, tail, markers, cabGlow } };
 }
 
 export function mailbox(ctx, s) {
@@ -191,6 +198,33 @@ export function mailbox(ctx, s) {
     const knot = card(ellipse(0, 0.002, 0.005, 0.005), { color: pal.bowKnot || '#8E2F2A', depth: 0.004, curveSegments: 8 }); knot.position.z = 0.002; bow.add(knot);
     mergeStatic(bow); mb.add(bow);
   }
+  // option lantern (off): a carriage lantern on a short arm off the box's side (away from the flag), and option bulbs
+  // (0): a string of warm mini bulbs round the box's rim; both light at night
+  const lanternGlows = []; let lanternMat = null;
+  if (s.lantern || s.bulbs) lanternMat = new THREE.MeshStandardMaterial({ color: pal.lampGlass || '#F6E7BE', emissive: new THREE.Color(pal.bulbGlow || pal.lamp || '#FFD08A'), emissiveIntensity: 0, roughness: 0.5 });
+  const glowCol = pal.bulbGlow || pal.lamp || '#FFD08A';
+  if (s.lantern) {
+    const side = -1, edge = bx + side * B.w / 2, lx = edge + side * 0.014, ly = by + 0.006, lg = new THREE.Group(); lg.position.set(lx, ly, 0.008);
+    const ink = pal.lampPost || '#2E2B27';
+    lg.add(card(rect(Math.min(0, edge - lx), 0.026, Math.max(0, edge - lx), 0.029), { color: ink, depth: 0.003, curveSegments: 1 })); // the arm
+    lg.add(card(rect(-0.0075, -0.002, 0.0075, 0.001), { color: ink, depth: 0.008, curveSegments: 1 }));
+    lg.add(card(polyShape([[-0.009, 0.019], [0.009, 0.019], [0, 0.027]]), { color: ink, depth: 0.008, curveSegments: 1 }));
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.018, 0.007), lanternMat); glass.position.y = 0.01; lg.add(glass);
+    for (const sx of [-1, 1]) lg.add(card(rect(sx * 0.0062 - 0.0009, 0, sx * 0.0062 + 0.0009, 0.02), { color: ink, depth: 0.009, curveSegments: 1 }));
+    const gl = glowSprite(glowCol, 0.1); gl.position.set(0, 0.01, 0.008); lg.add(gl); lanternGlows.push(gl);
+    mb.add(lg);
+  }
+  if (s.bulbs) { // up one side, over the round top, down the other, just outside the rim
+    const rr = B.w / 2 + 0.005, side = B.h - B.w / 2 - 0.006, L = 2 * side + Math.PI * rr, geo = new THREE.SphereGeometry(0.0038, 8, 6);
+    for (let i = 0; i < s.bulbs; i++) {
+      const d0 = ((i + 0.5) / s.bulbs) * L; let x, y;
+      if (d0 < side) { x = bx - rr; y = by + 0.006 + d0; }
+      else if (d0 < side + Math.PI * rr) { const a = Math.PI - (d0 - side) / rr; x = bx + Math.cos(a) * rr; y = by + B.h - B.w / 2 + Math.sin(a) * rr; }
+      else { x = bx + rr; y = by + B.h - B.w / 2 - (d0 - side - Math.PI * rr); }
+      const b = new THREE.Mesh(geo, lanternMat); b.position.set(x, y, d / 2 - 0.004); b.castShadow = false; mb.add(b);
+      const gl = glowSprite(glowCol, 0.03); gl.position.set(x, y, d / 2 + 0.002); mb.add(gl); lanternGlows.push(gl);
+    }
+  }
   // hit boxes: the box and door, and the flag (both fingertip-sized)
   const boxProxy = new THREE.Mesh(new THREE.BoxGeometry(B.w + 0.02, B.h + 0.02, d + 0.02), new THREE.MeshBasicMaterial({ visible: false })); boxProxy.userData.hitProxy = true;
   const bph = new THREE.Group(); bph.position.set(bx - 0.006, by + B.h / 2, 0); bph.add(boxProxy); mb.add(bph);
@@ -223,7 +257,9 @@ export function mailbox(ctx, s) {
   }
 
   // ---- the pull-tab: open the door, the card rises and opens
-  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || M.flag, backTime: s.tab?.backTime ?? 2.4 });
+  // it springs back as soon as it is let go; the moment (the door, the card) plays on its own from there, so the tab is
+  // never stuck out and every pull starts it again from the beginning
+  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || M.flag, backTime: s.tab?.backTime ?? 0.35 });
   parts.push(tab.part);
 
   // ---- the delivery loop: drive up, stop, flag up, turn, drive off; the flag comes down before the next run
@@ -242,15 +278,22 @@ export function mailbox(ctx, s) {
   const placeTruck = () => { slide.position.x = st.x; flip.rotation.y = st.dir === 1 ? 0 : Math.PI; flip.position.z = st.dir === 1 ? 0 : 0.004; };
   placeTruck();
   let tNow = 0;
+  // the moment: idle (follows the tab's hint wiggle), drag (follows the hand), rise, hold (s.hold seconds), fall
+  const mo = { mode: 'idle', k: 0, peak: 0, holdUntil: 0, was: false };
+  const play = () => { mo.mode = mo.mode === 'hold' ? 'hold' : 'rise'; mo.holdUntil = tNow + (s.hold ?? 3.5); };
   const place = () => {
-    const open = sstep(0, 1, tab.k);
+    const open = sstep(0, 1, mo.k);
     door.rotation.x = open * 1.5;
-    const rise = sstep(0.15, 0.85, tab.k), unfold = sstep(0.55, 1, tab.k);
+    const rise = sstep(0.15, 0.85, mo.k), unfold = sstep(0.55, 1, mo.k);
     cardG.position.y = by + 0.01 + 0.075 * rise;
     cardG.rotation.x = -0.12 * rise;
     cover.rotation.y = -2.5 * unfold;
     flag.rotation.z = -Math.PI / 2 * (1 - st.flag);
-    tk.lights.head.material.opacity = 0.9 * st.lamps; tk.lights.beam.material.opacity = 0.32 * st.lamps; tk.lights.tail.material.opacity = 0.8 * st.lamps;
+    const Lt = tk.lights, k = st.lamps;
+    Lt.head.material.opacity = k; Lt.beam.material.opacity = 0.5 * k; Lt.tail.material.opacity = 0.9 * k; Lt.cabGlow.material.opacity = 0.55 * k;
+    for (const m of Lt.markers) m.material.opacity = 0.85 * k;
+    for (const gl of lanternGlows) gl.material.opacity = 0.9 * k;
+    if (lanternMat) lanternMat.emissiveIntensity = 2.2 * k;
   };
   ctx.lamp((k) => { st.lamps = k; place(); });
   place();
@@ -259,8 +302,7 @@ export function mailbox(ctx, s) {
   for (const o of [body, door, inside, cardG]) o.traverse((m) => { if (m.isMesh) boxTargets.push(m); });
   tk.root.traverse((m) => { if (m.isMesh) truckTargets.push(m); });
   const toggleFlag = () => { st.flagWant = st.flagWant > 0.5 ? 0 : 1; st.tapFlagUntil = tNow + 6; };
-  let holdUntil = -1; // a tap holds the door open long enough to read the card, then it eases shut
-  const openDoor = () => { tab.set(1); holdUntil = tNow + (s.hold ?? 4); };
+  const openDoor = () => play(); // a tap plays the same moment as a pull
   const honk = () => { if (st.hop > 0.7) st.hop = 0; };
   return {
     parts, targets: [...flagTargets, ...boxTargets, ...truckTargets],
@@ -271,11 +313,22 @@ export function mailbox(ctx, s) {
       { targets: flagTargets, run: toggleFlag, hover() {} },
       { targets: truckTargets, run: honk, hover(on) { slide.position.z = off + (on ? 0.003 : 0); } },
     ],
-    actions: { open(k = 1) { if (k >= 1) openDoor(); else tab.set(k); place(); }, flag: toggleFlag, honk },
+    actions: { open(k = 1) { if (k >= 1) openDoor(); else { mo.mode = 'idle'; mo.k = k; } place(); }, flag: toggleFlag, honk, state(o) { if (o) Object.assign(o, { mode: mo.mode, k: mo.k, tab: tab.k }); } }, // state: for test scripts
     tick(t, dt, loops) {
-      tNow = t;
-      if (t < holdUntil && !tab.pulling) tab.set(1);
-      const busy = tab.tick(Math.min(dt, 0.05)) || t < holdUntil;
+      tNow = t; dt = Math.min(dt, 0.05);
+      const tabBusy = tab.tick(dt);
+      if (tab.pulling) { // a new pull starts the moment again: the card follows the hand from shut
+        if (!mo.was) { mo.mode = 'drag'; mo.peak = 0; }
+        mo.peak = Math.max(mo.peak, tab.k);
+        mo.k += (tab.k - mo.k) * Math.min(1, dt * 10);
+      } else if (mo.was) { // let go: a real pull plays the rest of the moment; a nudge of a pull just settles back
+        mo.mode = mo.peak > 0.25 ? 'rise' : 'fall'; mo.holdUntil = t + (s.hold ?? 3.5);
+      } else if (mo.mode === 'rise') { mo.k = Math.min(1, mo.k + dt / 0.9); if (mo.k >= 1) { mo.mode = 'hold'; mo.holdUntil = t + (s.hold ?? 3.5); } }
+      else if (mo.mode === 'hold') { if (t > mo.holdUntil) mo.mode = 'fall'; }
+      else if (mo.mode === 'fall') { mo.k = Math.max(0, mo.k - dt / 1.2); if (mo.k <= 0) mo.mode = 'idle'; }
+      else mo.k = tab.k; // idle: the engine's hint wiggle peeks the door
+      mo.was = tab.pulling;
+      const busy = tabBusy || mo.mode !== 'idle';
       const x0 = st.x;
       if (loops) {
         const u = ((t / P) % 1 + 1) % 1, a = truckAt(u);

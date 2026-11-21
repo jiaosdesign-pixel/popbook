@@ -86,7 +86,7 @@ const html = `<!doctype html>
 <style>
 :root{--paper:#EDEBE0;--ink:#141413;--muted:#5F5D54;--line:#D5D2C4;--edge:#C4C0AF;--card:#E6E2D4;--tab:#E1DCCC;--accent:#9A7428;
   --shadow:0 1px 1px rgb(20 20 19/.06),0 10px 18px -12px rgb(20 20 19/.42);
-  --sans:"Alegreya Sans",system-ui,sans-serif;--mono:"Martian Mono",ui-monospace,monospace;--ease:cubic-bezier(.2,.7,.2,1)}
+  --sans:"Alegreya Sans",system-ui,sans-serif;--mono:"Martian Mono",ui-monospace,monospace;--ease:cubic-bezier(.2,.7,.2,1);--pop:cubic-bezier(.34,1.56,.64,1)}
 html[data-theme=night]{--paper:#141413;--ink:#EDEBE0;--muted:#A3A094;--line:#2D2C28;--edge:#3A3934;--card:#1D1C19;--tab:#22211E;--accent:#D6B464;
   --shadow:0 1px 1px rgb(0 0 0/.35),0 12px 20px -12px rgb(0 0 0/.85)}
 html.embed,html.embed body{background:transparent}
@@ -116,26 +116,64 @@ main{min-height:100svh;display:flex;flex-direction:column;align-items:center;pad
 .seg button:hover{color:var(--ink)}
 .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .seg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-/* the caption card, with one dated folder tab per page standing on its top edge (only when the book has pages to turn) */
+/* the caption card, with one dated folder tab per page standing on its top edge (only when the book has pages to turn).
+   The tabs are the site's divider tabs (system.css 1 and 8): flat top, sloped shoulders, rounded top corners, a foot that
+   flares into the card's edge in a soft curve. The open day's tab is cut from the card itself (same paper, no line under
+   it); the others stand behind, their feet tucked under the card, and rise a little when you reach for one. */
 .cap{width:min(100%,640px);display:flex;flex-direction:column;align-items:center;flex:0 0 auto}
-.days{display:flex;justify-content:center;margin:0 0 -1px;position:relative;z-index:1;max-width:100%}
+.days{display:flex;justify-content:center;width:100%;margin:0 0 -1px;position:relative;z-index:1}
 .days[hidden]{display:none}
-.days ol{list-style:none;margin:0;padding:0 14px;display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:none}
-.tab{position:relative;min-width:84px;height:36px;padding:0 20px;border:0;background:none;cursor:pointer;font:500 12px/36px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);isolation:isolate}
-.tab::before{content:"";position:absolute;inset:0 -8px -1px;z-index:-1;background:var(--tab);border:1px solid var(--edge);border-bottom:0;border-radius:8px 8px 0 0;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 100%,0 100%);transition:background .6s var(--ease)}
-.tab::after{content:"";position:absolute;inset:0 -8px -1px;z-index:-2;background:var(--edge);clip-path:polygon(9px -1px,calc(100% - 9px) -1px,100% 100%,0 100%)}
-.tab[aria-current=page]{color:var(--ink);z-index:2}
-.tab[aria-current=page]::before{background:var(--card);inset:0 -8px -2px}
-.tab:hover{color:var(--ink)}
-.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.days ol{list-style:none;margin:0;padding:8px 14px 0;display:flex;align-items:flex-end;gap:3px;max-width:100%;scrollbar-width:none}
+.days ol::-webkit-scrollbar{display:none}
+.days ol.scroll{overflow-x:auto}
+.days li{flex:none;display:flex}
+.tab{--sink:4px;--foot:-12px;--fill:var(--tab);--flare:10px;--slope:9px;--round:9px;
+  position:relative;isolation:isolate;display:block;min-width:84px;height:38px;padding:0 22px;margin:0;border:0;background:none;cursor:pointer;
+  font:400 13px/38px var(--mono);font-stretch:87.5%;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;color:var(--muted);
+  transform:translateY(var(--sink));clip-path:inset(-20px -40px calc(var(--sink) + 1px) -40px); /* the card in front hides a back tab's foot; 1px more keeps the card's top line */
+  -webkit-tap-highlight-color:transparent;transition:transform .32s var(--pop),color .2s ease}
+/* without CSS shapes: two skewed halves */
+.tab::before,.tab::after{content:"";position:absolute;z-index:-1;top:0;bottom:var(--foot);width:calc(50% + 2px);background:var(--fill);border:1px solid var(--edge);border-bottom:0;transition:background-color .6s var(--ease),border-color .6s var(--ease)}
+.tab::before{left:0;border-right:0;border-top-left-radius:7px;transform:skewX(-13deg);transform-origin:0 100%}
+.tab::after{right:0;border-left:0;border-top-right-radius:7px;transform:skewX(13deg);transform-origin:100% 100%}
+@supports (clip-path: shape(from 0 0, line to 100% 0)) {
+  /* one piece cut like a real folder's: ::after is the hairline (the outline, under), ::before the paper 1px inside it */
+  .tab::before,.tab::after{width:auto;left:calc(-1 * var(--flare));right:calc(-1 * var(--flare));transform:none;border:0;border-radius:0}
+  .tab::after{z-index:-2;background:var(--edge);
+    clip-path:shape(from 0 calc(100% - 1px),
+      curve to calc(var(--flare) * 1.225) calc(100% - 1px - var(--flare) * .974) with var(--flare) calc(100% - 1px),
+      line to calc(var(--flare) + var(--slope) - var(--round) * .225) calc(var(--round) * .974),
+      curve to calc(var(--flare) + var(--slope) + var(--round)) 0 with calc(var(--flare) + var(--slope)) 0,
+      hline to calc(100% - var(--flare) - var(--slope) - var(--round)),
+      curve to calc(100% - var(--flare) - var(--slope) + var(--round) * .225) calc(var(--round) * .974) with calc(100% - var(--flare) - var(--slope)) 0,
+      line to calc(100% - var(--flare) * 1.225) calc(100% - 1px - var(--flare) * .974),
+      curve to 100% calc(100% - 1px) with calc(100% - var(--flare)) calc(100% - 1px),
+      vline to 100%, hline to 0, close)}
+  .tab::before{clip-path:shape(from 0 100%,
+      curve to calc(var(--flare) * 1.225 + 1px) calc(100% - var(--flare) * .974) with calc(var(--flare) + 1px) 100%,
+      line to calc(var(--flare) + var(--slope) - var(--round) * .225 + 1px) calc(var(--round) * .974 + 1px),
+      curve to calc(var(--flare) + var(--slope) + var(--round)) 1px with calc(var(--flare) + var(--slope) + 1px) 1px,
+      hline to calc(100% - var(--flare) - var(--slope) - var(--round)),
+      curve to calc(100% - var(--flare) - var(--slope) + var(--round) * .225 - 1px) calc(var(--round) * .974 + 1px) with calc(100% - var(--flare) - var(--slope) - 1px) 1px,
+      line to calc(100% - var(--flare) * 1.225 - 1px) calc(100% - var(--flare) * .974),
+      curve to 100% 100% with calc(100% - var(--flare) - 1px) 100%,
+      close)}
+}
+.tab[aria-current]{--sink:0px;--foot:0px;--fill:var(--card);color:var(--ink);clip-path:none;z-index:2;cursor:default}
+.tab:not([aria-current]):is(:hover,:focus-visible){--sink:-3px;color:var(--ink)}
+.tab:not([aria-current]):active{--sink:0px;transition-duration:.12s}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:-7px;border-radius:9px}
+.days.busy .tab{cursor:progress}
+/* a strip too wide for the card: the tabs behind show only their day, the open one keeps its month; still too wide, it scrolls */
+.days.tight .tab:not([aria-current]) .mo{display:none}
 .card{width:100%;background:var(--card);border:1px solid var(--edge);border-radius:3px;box-shadow:var(--shadow);padding:14px 24px 16px;text-align:center;transition:background .6s var(--ease),border-color .6s var(--ease)}
 .line{margin:0;font:italic 400 clamp(20px,.5vw + 16px,23px)/1.4 var(--sans);text-wrap:balance}
 .line[hidden]{display:none}
 .place{margin:8px 0 0;font:400 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-@media (max-width:640px){.card{padding:12px 16px 14px}.tab{min-width:72px;padding:0 14px;height:42px;line-height:42px}}
+@media (max-width:640px){.card{padding:12px 16px 14px}.days ol{padding:8px 8px 0;gap:2px}.tab{--flare:8px;--slope:7px;--round:8px;min-width:0;height:44px;line-height:44px;padding:0 10px;font-stretch:75%;letter-spacing:.03em}.days.tight .tab{min-width:44px;padding:0 12px}}
 .errors{width:min(100%,800px);white-space:pre-wrap;font:400 13px/1.5 var(--mono);color:#B3261E;border:1px solid currentColor;padding:12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (prefers-reduced-motion:reduce){html,body{transition:none}}
+@media (prefers-reduced-motion:reduce){html,body,.tab{transition:none}.tab:not([aria-current]):is(:hover,:focus-visible){--sink:4px}}
 </style>
 <script type="importmap">${JSON.stringify(importmap)}</script>
 </head>
@@ -174,10 +212,25 @@ const short = (m) => { const d = new Date(String(m.date).length === 7 ? m.date +
 function paint() {
   const m = pages[idx]; if (!m) return;
   $('line').textContent = (m.caption || '').trim(); $('line').hidden = !$('line').textContent;
-  $('place').textContent = [m.place, short(m)].filter(Boolean).join(' \\u00b7 ');
+  // the date once: on the open tab when the book has tabs (as the site does), else in the place line
+  $('place').textContent = (pages.length > 1 ? [m.place] : [m.place, short(m)]).filter(Boolean).join(' \\u00b7 ');
   [...$('tabs').querySelectorAll('.tab')].forEach((b, i) => i === idx ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('tabs-nav').classList.toggle('busy', turning);
+  fitTabs();
   book?.setCorners?.({ prev: !turning && idx > 0, next: !turning && idx < pages.length - 1 });
+  // the pages either side are built ahead while the reader looks at this one: the turn starts at once, and a corner can be pulled by hand
+  if (!turning) book?.prepare?.({ prev: pages[idx - 1] || null, next: pages[idx + 1] || null });
 }
+// the date tabs fit the card: full dates, else the open tab's month and the others' days, else a strip that scrolls
+function fitTabs() {
+  const nav = $('tabs-nav'), ol = $('tabs');
+  if (nav.hidden) return;
+  nav.classList.remove('tight'); ol.classList.remove('scroll');
+  const over = () => ol.scrollWidth > ol.clientWidth + 1;
+  if (over()) nav.classList.add('tight');
+  if (over()) { ol.classList.add('scroll'); const b = ol.querySelector('[aria-current]'); if (b) ol.scrollLeft = b.offsetLeft - (ol.clientWidth - b.offsetWidth) / 2; }
+}
+const long = (m) => { const d = new Date(String(m.date).length === 7 ? m.date + '-01T12:00' : m.date + 'T12:00'); return isNaN(d) ? m.date : d.toLocaleDateString('en-US', String(m.date).length === 7 ? { month: 'long', year: 'numeric' } : { month: 'long', day: 'numeric', year: 'numeric' }); };
 function setTheme(t, fromBook) {
   theme = t; html.dataset.theme = t;
   $('day').setAttribute('aria-pressed', String(t === 'day')); $('night').setAttribute('aria-pressed', String(t === 'night'));
@@ -190,7 +243,15 @@ function go(i) {
 }
 if (pages.length > 1) {
   $('tabs-nav').hidden = false;
-  pages.forEach((m, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.className = 'tab'; b.textContent = short(m); b.addEventListener('click', () => go(i)); li.append(b); $('tabs').append(li); });
+  pages.forEach((m, i) => {
+    const li = document.createElement('li'), b = document.createElement('button'), t = short(m), sp = String(m.date).length > 7 ? t.indexOf(' ') : -1;
+    b.type = 'button'; b.className = 'tab';
+    if (sp > 0) { const mo = document.createElement('span'); mo.className = 'mo'; mo.textContent = t.slice(0, sp + 1); b.append(mo, t.slice(sp + 1)); } else b.textContent = t;
+    b.setAttribute('aria-label', [long(m), m.place].filter(Boolean).join(', '));
+    b.addEventListener('click', () => go(i)); li.append(b); $('tabs').append(li);
+  });
+  new ResizeObserver(fitTabs).observe(document.querySelector('.cap'));
+  document.fonts?.ready.then(fitTabs);
   addEventListener('keydown', (e) => { if (e.target.closest?.('button') && e.target.closest('#book')) return; if (e.key === 'ArrowLeft' && !e.target.closest?.('#book')) go(idx - 1); if (e.key === 'ArrowRight' && !e.target.closest?.('#book')) go(idx + 1); });
 }
 $('day').addEventListener('click', () => setTheme('day')); $('night').addEventListener('click', () => setTheme('night'));

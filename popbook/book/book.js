@@ -304,7 +304,17 @@ export async function mountBook(container, opts = {}) {
   // building a spread is the one long job (ground prints, a dozen pieces, shaders): it yields to the browser after
   // each step, so a phone keeps scrolling and the tasks stay short. Nothing is on stage until swapWorld.
   const breath = () => new Promise((r) => setTimeout(r, 0));
-  async function buildWorld(m) {
+  // a page built ahead (pace.slow) takes only the browser's idle time, and waits while the reader is turning or pulling
+  const idleStep = (pace) => new Promise((r) => {
+    const go = () => {
+      if (!pace?.slow) return r();
+      if (F || press || dragging || anim) return setTimeout(go, 120);
+      if (window.requestIdleCallback) requestIdleCallback(() => r(), { timeout: 600 }); else setTimeout(r, 40);
+    };
+    go();
+  });
+  async function buildWorld(m, pace = null) {
+    const breath = () => (pace ? idleStep(pace) : new Promise((r) => setTimeout(r, 0)));
     const pal = m.palette;
     const group = new THREE.Group();
     const bookSpec = { ...m.book, cover: pal.cover, coverInk: pal.coverInk, core: pal.core, stripes: pal.stripes, ribbon: m.book?.ribbon, title: o.coverTitle === false ? null : (o.coverTitle ?? 'A pop-up book'), author: o.coverAuthor ?? '', glimpseFill: pal.ocean };
@@ -384,7 +394,15 @@ export async function mountBook(container, opts = {}) {
     };
   }
   let W = null; // the world on stage
-  let F = null; // a page turn in progress: { from, to, dir, t0, dur, leaf, done }
+  let F = null; // a page turn in progress: { from, to, dir, t0, dur, leaf, done, drive }
+  // ---- the pages either side, built and warmed ahead while the reader looks at this one (api.prepare): a turn to one
+  // of them starts at once and runs without a hitch, and its corner can be turned by hand. The page turned away from
+  // is kept too. A host that never calls prepare gets the old behaviour (each page is built when it is asked for).
+  const keyOf = (src) => (typeof src === 'string' ? src : src?.id ?? src);
+  const ahead = new Map(); // key -> { src, world, promise, pace, dropped }
+  let wantAhead = null; // { prev, next }: { src, key } or null, as the host last asked
+  let pumpT = 0, live = null; // live: a leaf turned by hand { dir, promise }
+  const later = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 60));
 
   // ---- mechanics: a world is posed by its own spread angle; 'nearMoving' turns the world so its far
   // page stays flat and its near page swings instead (the leaf of a page turn)
@@ -583,6 +601,7 @@ export async function mountBook(container, opts = {}) {
   const phoneDetailNow = () => mode === 'detail' && size.w < 520;
   const _sv = new THREE.Vector3();
   const spanOf = (Q) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of Q) { _sv.copy(q).project(camera); a = Math.min(a, _sv.x); b = Math.max(b, _sv.x); c = Math.min(c, _sv.y); d = Math.max(d, _sv.y); } return [a, b, c, d]; };
+  function fitKey() { return `${size.w}x${size.h}:${mode}:${captionEl?.offsetHeight || 0}`; }
   function fitWorld(w) {
     w.fit = { base: solveFit(w, w.pts, w.spts), up: solveFit(w, w.ptsUp, w.spts) };
     if (phoneDetailNow()) {
@@ -708,10 +727,10 @@ export async function mountBook(container, opts = {}) {
     kick();
   }
 
-  function dropWorld(w) { root.remove(w.group); scene.remove(w.shadowGroup); disposeTree(w.group); disposeTree(w.shadowGroup); w.glimpseRT?.dispose(); }
+  function dropWorld(w) { w.disposed = true; root.remove(w.group); scene.remove(w.shadowGroup); disposeTree(w.group); disposeTree(w.shadowGroup); w.glimpseRT?.dispose(); }
   // put a built world on stage at once (and free the old one)
   function swapWorld(next) {
-    if (W) dropWorld(W);
+    if (W) { if (wantAhead) stash(W); else dropWorld(W); }
     W = next;
     root.rotation.y = W.yaw; rig.rotation.y = W.lightYaw;
     root.add(W.group);
@@ -771,11 +790,14 @@ export async function mountBook(container, opts = {}) {
       dispose() { bodyGeo.dispose(); for (const m of [front, back]) { m.geometry.dispose(); m.material.dispose(); } },
     };
   }
-  function startTurn(next, dir) {
+  // drive: null for a timed turn (a tap, a tab, an arrow key), or { th, target, v, goal } for a leaf the reader turns
+  // by hand (a corner drag): it follows the pointer, then a spring lands it (goal PI) or lays it back (goal 0)
+  function startTurn(next, dir, drive = null) {
     return new Promise((res) => {
       const from = W, to = next;
       root.add(to.group);
-      measure(to); fitWorld(to);
+      if (!to.pts.length) measure(to); // a page built ahead is measured and framed already
+      if (to.fitFor !== fitKey()) { fitWorld(to); to.fitFor = fitKey(); }
       lightWorld(to, Lcur);
       const fromNear = dir === 'next', toNear = dir === 'prev'; // which world swings its near page
       for (const [w, nearMoving] of [[from, fromNear], [to, toNear]]) {
@@ -783,11 +805,11 @@ export async function mountBook(container, opts = {}) {
       }
       const leaf = makeLeaf(from, to, dir);
       root.add(leaf.pivot);
-      F = { from, to, dir, t0: 0, dur: o.turnMs ?? 1150, leaf, fromNear, toNear, done: res };
+      F = { from, to, dir, t0: 0, dur: o.turnMs ?? 1150, leaf, fromNear, toNear, done: res, drive };
       poseTurn(0);
-      try { renderer.compile(scene, camera); } catch (_) { /* compile is only a warm-up */ }
+      if (!to.warm) try { renderer.compile(scene, camera); } catch (_) { /* compile is only a warm-up */ }
       F.t0 = performance.now();
-      releaseLean(F.dur, F.t0); // a peek in progress eases back to the theme's light across the turn
+      releaseLean(drive ? 700 : F.dur, F.t0); // a peek in progress eases back to the theme's light across the turn
       kick();
     });
   }
@@ -805,10 +827,39 @@ export async function mountBook(container, opts = {}) {
     from.corners.group.visible = false; to.corners.group.visible = false;
     leaf.set(th);
   }
+  // the hand-turned leaf: eased toward the pointer while held, then a critically damped spring that carries the
+  // hand's speed into the landing and never passes through the page
+  function driveLeaf(d, dt) {
+    if (d.goal == null) {
+      const th = d.th + (d.target - d.th) * (1 - Math.exp(-dt * 20));
+      if (dt > 0) d.v = 0.65 * d.v + 0.35 * (th - d.th) / dt;
+      d.th = th;
+      return th;
+    }
+    const w = d.goal > 0 ? 8.5 : 10, n = 4, h = dt / n;
+    for (let i = 0; i < n; i++) { d.v += (w * w * (d.goal - d.th) - 2 * w * d.v) * h; d.th += d.v * h; }
+    if (d.th > Math.PI) { d.th = Math.PI; d.v = Math.min(0, d.v); }
+    if (d.th < 0) { d.th = 0; d.v = Math.max(0, d.v); }
+    if (Math.abs(d.goal - d.th) < 0.012 && Math.abs(d.v) < 0.35) { d.th = d.goal; d.done = true; } // under a degree: the last step is invisible
+    return d.th;
+  }
+  // a leaf laid back where it came from: the page on stage stays, the other goes back to the pages built ahead
+  function cancelTurn() {
+    const { from, to, leaf, done } = F;
+    root.remove(leaf.pivot); leaf.dispose();
+    F = null;
+    for (const x of [from.book.near, from.book.far, from.book.spine]) x.visible = true;
+    from.book.spine.userData.off = false;
+    setPiecesVisible(from, true);
+    pose(from, phi);
+    stash(to);
+    Lcur = lightAt(shownK()); applyLight(Lcur);
+    done(false);
+  }
   function endTurn() {
     const { from, to, leaf, done } = F;
     root.remove(leaf.pivot); leaf.dispose();
-    dropWorld(from);
+    if (wantAhead) stash(from); else dropWorld(from); // kept for a turn back, when the host builds pages ahead
     for (const x of [to.book.near, to.book.far, to.book.spine]) x.visible = true;
     to.book.spine.userData.off = false;
     setPiecesVisible(to, true);
@@ -822,8 +873,11 @@ export async function mountBook(container, opts = {}) {
     poolT0 = performance.now(); // the new page's lamp pool fades in
     phi = W.REST; pose(W, phi);
     Lcur = lightAt(shownK()); applyLight(Lcur);
-    snapshotGlimpse(W);
-    done();
+    // the cover window's still is shut away while the book lies open: take it when the browser is idle, not in the
+    // landing frame
+    const landed = W;
+    later(() => { if (W === landed && !F) { snapshotGlimpse(W); kick(); } });
+    done(true);
   }
 
   // ---- state + animation
@@ -831,7 +885,7 @@ export async function mountBook(container, opts = {}) {
   // opening, the open framing from the start, and it stays open when scrolled away (an embed under a caption card)
   const startOpen = !!o.startOpen || o.state === 'open' || still;
   let phi = 0;
-  swapWorld(await buildWorld(moment));
+  { const w0 = await buildWorld(moment); w0.key = keyOf(o.moment); swapWorld(w0); }
   phi = startOpen ? W.REST : 0;
   applyMechanics(phi);
   let anim = null; // {from,to,t0,dur,ease,done}
@@ -958,7 +1012,7 @@ export async function mountBook(container, opts = {}) {
     down = { x: e.clientX, y: e.clientY, moved: false };
     const p = pick(e);
     if (p?.kind === 'corner') {
-      press = { dir: p.dir, x: e.clientX, y: e.clientY, moved: false }; pressK = 0.55;
+      press = { dir: p.dir, x: e.clientX, y: e.clientY, moved: false, t0: performance.now() }; pressK = 0.55;
       try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events */ }
       kick(); return;
     }
@@ -978,6 +1032,9 @@ export async function mountBook(container, opts = {}) {
     if (press) {
       const dpx = Math.hypot(e.clientX - press.x, e.clientY - press.y);
       if (dpx > 6) press.moved = true;
+      // a pull on a corner whose page is built ahead turns the leaf by hand: it lifts and follows the pointer
+      if (press.live) { handFollow(press, e); kick(); return; }
+      if (press.moved && canTurnByHand(press.dir)) { beginHandTurn(press, e); kick(); return; }
       pressK = Math.min(1, 0.55 + dpx / 140); // the corner follows a short pull
       kick(); return;
     }
@@ -1001,9 +1058,18 @@ export async function mountBook(container, opts = {}) {
   }
   function onUp(e) {
     if (press) {
-      const { dir, moved } = press; press = null;
+      const { dir, moved } = press, pr = press; press = null;
       try { canvas.releasePointerCapture(e.pointerId); } catch (_) { /* fine */ }
       suppressClick = true;
+      if (pr.live) {
+        // let go: past a third of the way (or flicked that way, or a quick pull) the leaf lands, else it lays back.
+        // The host hears the turn now, so its tabs and caption change while the leaf comes down.
+        const d = pr.drive, quick = performance.now() - pr.t0 < 260 && d.target > 0.05;
+        const land = e.type !== 'pointercancel' && cornerUsable(dir) && (d.th + 0.25 * d.v > Math.PI / 3 || quick);
+        d.goal = land ? Math.PI : 0;
+        if (land) o.onTurn?.(dir);
+        kick(); return;
+      }
       if (e.type !== 'pointercancel' && (!moved || pressK > 0.72) && cornerUsable(dir)) { turnHold[dir] = performance.now() + 700; o.onTurn?.(dir); }
       kick(); return;
     }
@@ -1166,12 +1232,13 @@ export async function mountBook(container, opts = {}) {
     }
     let turnK = 0, turnUp = 0;
     if (F) {
-      const p = Math.max(0, Math.min(1, (now - F.t0) / F.dur));
-      const th = Math.PI * leafEase(p);
+      let th, end;
+      if (F.drive) { th = driveLeaf(F.drive, dt); end = !!F.drive.done; }
+      else { const p = Math.max(0, Math.min(1, (now - F.t0) / F.dur)); th = Math.PI * leafEase(p); end = p >= 1; }
       poseTurn(th);
       turnK = th / Math.PI; turnUp = Math.sin(th);
       busy = true;
-      if (p >= 1) { endTurn(); turnK = 0; turnUp = 0; }
+      if (end) { if (th > Math.PI / 2) endTurn(); else cancelTurn(); turnK = 0; turnUp = 0; }
     }
     // the light: a relight (lightAnim moves skyK) and a peek's lean easing out (leanFade) share one applyLight
     let lp = -1;
@@ -1326,10 +1393,141 @@ export async function mountBook(container, opts = {}) {
     container.dataset.ready = '1';
   }
 
+  // ---- pages built ahead (see `ahead` above)
+  // a world leaving the stage stays built, folded flat with everything shown, for a turn back
+  function stash(w) {
+    root.remove(w.group); scene.remove(w.shadowGroup);
+    for (const x of [w.book.near, w.book.far, w.book.spine]) x.visible = true;
+    w.book.spine.userData.off = false;
+    setPiecesVisible(w, true); pose(w, w.REST);
+    w.nudgePlan = null; w.nudgeRounds = 0; // its hints play again when it comes back, as on a first visit
+    const old = ahead.get(w.key);
+    if (old?.world && old.world !== w) dropWorld(old.world);
+    if (old) old.dropped = true;
+    ahead.set(w.key, { src: w.m, world: w, promise: null, pace: null, dropped: false });
+  }
+  function dropAhead(key) {
+    const e = ahead.get(key); if (!e) return;
+    ahead.delete(key); e.dropped = true;
+    if (e.world) dropWorld(e.world);
+  }
+  // the reader is busy with the book: a build ahead waits (its steps are long tasks a turn or a hint would show)
+  const aheadBusy = () => !!(F || live || anim || building || press || dragging || keyDrag || lightAnim || W.nudgePlan) || performance.now() - lastTouch < 700 || performance.now() < settleUntil;
+  function schedulePump(ms = 600) { if (!pumpT) pumpT = setTimeout(pump, ms); }
+  function pump() {
+    pumpT = 0;
+    const e = [...ahead.values()].find((x) => !x.world && !x.promise);
+    if (!e) return;
+    if (aheadBusy()) return schedulePump(500);
+    e.pace = { slow: true };
+    e.promise = (async () => {
+      const m = await loadMoment(e.src);
+      const w = await buildWorld(m, e.pace); w.key = keyOf(e.src);
+      await warmWorld(w, e.pace);
+      if (e.dropped) { dropWorld(w); return null; }
+      e.world = w; return w;
+    })();
+    e.promise.catch((err) => { console.error('[popbook] building a page ahead failed:', err); if (ahead.get(keyOf(e.src)) === e) ahead.delete(keyOf(e.src)); })
+      .finally(() => schedulePump(300));
+  }
+  // warm a world off stage: framed for this canvas, its textures on the GPU and its shaders compiled (in parallel where
+  // the browser can), for both the targets it is drawn into, so its first frames on stage do no first-time work
+  const TEX = ['map', 'emissiveMap', 'bumpMap', 'aoMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'lightMap'];
+  let warmRT = null;
+  async function warmWorld(w, pace) {
+    if (!w.pts.length) measure(w);
+    const cp = camera.position.clone(), cq = camera.quaternion.clone();
+    fitWorld(w); w.fitFor = fitKey();
+    camera.position.copy(cp); camera.quaternion.copy(cq); camera.updateMatrixWorld(true);
+    const texs = new Set();
+    for (const g of [w.group, w.shadowGroup]) g.traverse((x) => { for (const mt of [].concat(x.material || [])) for (const k of TEX) if (mt[k]?.isTexture && !mt[k].isRenderTargetTexture) texs.add(mt[k]); });
+    for (const t of texs) { if (pace?.slow) await idleStep(pace); if (!w.disposed) renderer.initTexture(t); }
+    if (pace?.slow) await idleStep(pace);
+    // the screen (or the AO composer's buffer, which every frame is drawn into) and a plain target (the cover's still)
+    if (!warmRT && !composer) warmRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    const targets = composer ? [composer.readBuffer] : [null, warmRT];
+    const rt0 = renderer.getRenderTarget(), waits = [];
+    try {
+      for (const t of targets) { renderer.setRenderTarget(t); for (const g of [w.group, w.shadowGroup]) waits.push(renderer.compileAsync(g, camera, scene)); }
+    } finally { renderer.setRenderTarget(rt0); }
+    await Promise.all(waits);
+    if (pace?.slow) await idleStep(pace);
+    if (w.disposed || F) { w.warm = !w.disposed; return; }
+    // one tiny draw of it alone, everything shown, so its geometry is on the GPU too (the programs are ready, so this
+    // compiles nothing); the page on stage is hidden for that one call and nothing is presented
+    if (!warmRT) warmRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    const hidden = [];
+    w.group.traverse((x) => { if (!x.visible) { hidden.push(x); x.visible = true; } });
+    const stageWas = W.group.visible, shWas = W.shadowGroup.visible, smWas = renderer.shadowMap.needsUpdate;
+    W.group.visible = false; W.shadowGroup.visible = false;
+    root.add(w.group); scene.add(w.shadowGroup);
+    try { renderer.setRenderTarget(warmRT); renderer.shadowMap.needsUpdate = false; renderer.render(scene, camera); }
+    finally {
+      renderer.setRenderTarget(rt0); renderer.shadowMap.needsUpdate = smWas;
+      root.remove(w.group); scene.remove(w.shadowGroup);
+      W.group.visible = stageWas; W.shadowGroup.visible = shWas;
+      for (const x of hidden) x.visible = false;
+    }
+    w.warm = true;
+  }
+  // the world for a turn: built ahead, still building (hurried along), or built now
+  async function takeWorld(src, m) {
+    const key = keyOf(src), e = ahead.get(key);
+    if (e && !e.dropped) {
+      ahead.delete(key);
+      if (e.world) return e.world;
+      if (e.promise) { if (e.pace) e.pace.slow = false; const w = await e.promise.catch(() => null); if (w) return w; }
+    }
+    const w = await buildWorld(m); w.key = key;
+    await warmWorld(w, null); // compiled and uploaded before the leaf lifts: a short wait, then a turn without a hitch
+    return w;
+  }
+  // a corner turned by hand: the leaf follows the pointer around the gutter
+  const _sweep = new THREE.Plane(), _sh = new THREE.Vector3(), _sn = new THREE.Vector3();
+  function sweepAngle(e, dir) {
+    root.updateMatrixWorld();
+    _sn.set(1, 0, 0).transformDirection(root.matrixWorld);
+    _sh.set(-(W.bookSpec.width / 2 - 0.07), 0, 0).applyMatrix4(root.matrixWorld);
+    _sweep.setFromNormalAndCoplanarPoint(_sn, _sh);
+    ray.setFromCamera(ndc(e), camera);
+    if (!ray.ray.intersectPlane(_sweep, _sh)) return null;
+    root.worldToLocal(_sh);
+    return Math.atan2(Math.max(0, _sh.y), dir === 'next' ? _sh.z : -_sh.z); // 0: flat on its page, PI: over on the other
+  }
+  const canTurnByHand = (dir) => {
+    if (!motion || !W.side || F || live || turning || building || !visible || !opened || !isOpen() || !cornerUsable(dir)) return false;
+    const w = ahead.get(wantAhead?.[dir]?.key)?.world;
+    return !!w && w.bookSpec.width === W.bookSpec.width && w.bookSpec.depth === W.bookSpec.depth;
+  };
+  function beginHandTurn(pr, e) {
+    const key = wantAhead[pr.dir].key, w = ahead.get(key).world;
+    ahead.delete(key);
+    const a0 = sweepAngle({ clientX: pr.x, clientY: pr.y }, pr.dir) ?? 0;
+    const drive = { th: 0, target: 0, v: 0, goal: null, a0 };
+    pr.live = true; pr.drive = drive;
+    turning = true;
+    endDrag(); setHover(null); hoverCorner = null;
+    const promise = startTurn(w, pr.dir, drive).then((landed) => {
+      live = null; turning = false;
+      if (landed) { moment = W.m; setCaption(W.m); syncKeys(); }
+      kick();
+      return landed;
+    });
+    live = { dir: pr.dir, promise, drive };
+    handFollow(pr, e);
+  }
+  function handFollow(pr, e) {
+    const a = sweepAngle(e, pr.dir);
+    if (a != null) pr.drive.target = Math.max(0, Math.min(Math.PI, a - Math.min(pr.drive.a0, 0.2)));
+  }
+
   // ---- turning to another moment. Open and moving: one leaf turns ('next' lifts the near page over the
   // gutter, 'prev' brings the far page back). Closed, offscreen or reduced motion: the spread is swapped in place.
   let turnQueue = Promise.resolve();
   async function turnTo(src, dir) {
+    // a leaf the reader is turning by hand lands (or lays back) first; if it landed on this page, that was the turn
+    const hand = live;
+    if (hand) { const landed = await hand.promise; if (landed && W.key === keyOf(src)) return api.meta; }
     // the page is about to go: its hints that have not played yet are dropped (a dial peek that starts while the next
     // page builds would be cut short by the turn); the idle hint 45 s on still comes if the turn fails
     W.nudgePlan = null; W.nudgeRounds = Math.max(W.nudgeRounds, 1);
@@ -1337,7 +1535,7 @@ export async function mountBook(container, opts = {}) {
     let next, world;
     try {
       next = await loadMoment(src);
-      world = await buildWorld(next); // build first, in short tasks, so nothing moves until the spread is ready
+      world = await takeWorld(src, next); // built ahead, or built now in short tasks, so nothing moves until the spread is ready
     } finally { building--; }
     turning = true;
     try {
@@ -1362,6 +1560,19 @@ export async function mountBook(container, opts = {}) {
     setMoment(src, { direction = 'next' } = {}) {
       const dir = direction === 'prev' ? 'prev' : 'next';
       const p = turnQueue.then(() => turnTo(src, dir)); turnQueue = p.catch(() => {}); return p;
+    },
+    // The pages either side of this one, built and warmed in idle time so a turn to them starts at once and runs
+    // smoothly, and so their corners can be turned by hand: prepare({ prev, next }) with moments (objects or urls) or
+    // null. Call it again after every turn. Pages no longer either side are freed. Returns how many it keeps.
+    prepare(n = {}) {
+      const want = {};
+      for (const d of ['prev', 'next']) want[d] = n[d] ? { src: n[d], key: keyOf(n[d]) } : null;
+      wantAhead = want;
+      const keys = new Set([want.prev?.key, want.next?.key].filter((k) => k != null));
+      for (const k of [...ahead.keys()]) if (!keys.has(k)) dropAhead(k);
+      for (const x of [want.prev, want.next]) if (x && !ahead.has(x.key) && x.key !== W.key && x.key !== F?.to.key) ahead.set(x.key, { src: x.src, world: null, promise: null, pace: null, dropped: false });
+      schedulePump();
+      return keys.size;
     },
     // 'home' | 'detail': what a click on the book means, and how close and calm the camera is.
     setMode(m) {
@@ -1412,7 +1623,7 @@ export async function mountBook(container, opts = {}) {
       out._book = count(W.book.group); out._scene = 0; scene.traverse((x) => { if ((x.isMesh || x.isSprite || x.isPoints || x.isLine) && shown(x)) out._scene += x.geometry?.groups?.length || 1; });
       return out;
     },
-    get debugState() { return { phi, opened, visible, manual, turning, turn: F ? F.dir : null, theme, mode, skyK, shownK: shownK(), pool: warm.intensity, lightNight: Lcur.night, anim: !!anim, raf: !!raf, motion, dragging: !!dragging, loopClock: lt, frames: frameN, shadowUpdates: shadowN, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, cursor: curKind }; },
+    get debugState() { return { phi, opened, visible, manual, turning, turn: F ? F.dir : null, hand: F?.drive ? +F.drive.th.toFixed(3) : null, ahead: [...ahead.entries()].map(([k, e]) => k + (e.world ? '' : '…')), theme, mode, skyK, shownK: shownK(), pool: warm.intensity, lightNight: Lcur.night, anim: !!anim, raf: !!raf, motion, dragging: !!dragging, loopClock: lt, frames: frameN, shadowUpdates: shadowN, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, cursor: curKind }; },
     // debug: client coords of a piece, for click and drag tests. ref: undefined (first part origin, raised by dy),
     // 'drag' (its draggable), 'poke:N' (its N-th poke target)
     // Touch has no hover, so on request the playable pieces show themselves once: each one's hover state (a tab lifts a
@@ -1488,6 +1699,7 @@ export async function mountBook(container, opts = {}) {
       canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('touchstart', onTouchStart);
       container.removeEventListener('keydown', onKey);
+      clearTimeout(pumpT); for (const k of [...ahead.keys()]) dropAhead(k); warmRT?.dispose();
       if (F) { F.leaf.dispose(); dropWorld(F.to); F = null; }
       dropWorld(W);
       renderer.dispose();

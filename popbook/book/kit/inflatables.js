@@ -11,8 +11,11 @@
 //                   icicle lights under the eave and mini lights round the upstairs windows.
 //                 By day the inflatables slump (bodies squashed, heads flopped forward) and the lights are off. At
 //                 night they stand up tall and glow, and everything lights in a wave from the fence back to the star.
-//                 Drag: the extension cord (a pull-tab at the reader's edge) plugs it all in by day: the same wave,
-//                 and it stays plugged in until it is pushed back. Tap an inflatable: it wobbles and bounces (a
+//                 Drag: the extension cord (a pull-tab at the reader's edge, springs back) plugs it all in by day: the
+//                 same wave, lit for `tab.hold` seconds, then dark again, so every pull replays it. At night a pull
+//                 sets off a bright flare and every inflatable bounces. Options `street.parked / mailboxes / lookers /
+//                 trees` and `neighbours.strings / porches` fill out the rest of the street (the neighbours' lights
+//                 are on at night only, never on the cord, so the winner stays the brightest). Tap an inflatable: it wobbles and bounces (a
 //                 slumped one puffs up for a moment). Tap an ornament: it spins. Tap the car: it hops and flashes.
 //                 On its own: the car of lookers, the ornaments turning on their threads, the inflatables swaying
 //                 in the wind once they are up.
@@ -21,7 +24,7 @@ import { card, polyShape, printTexture, paperMaterial, aoStrip, glowTexture, rou
 import { sstep, hop } from '../engine/motion.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { vAngles } from './panorama.js';
-import { mergeStatic, ellipse, rng } from './filoli.js';
+import { mergeStatic, ellipse, rng, capsule } from './filoli.js';
 import { makePullTab } from './panorama2.js';
 
 function layerFrames(x0, theta, gamma) {
@@ -70,10 +73,19 @@ function plan(s) {
   };
   const [a, b] = st.slot || [0.06, 0.88], lo = Math.min(a, b), hi = Math.max(a, b), sc = st.car?.scale ?? 1;
   const carH = 0.1 * sc, cSide = lo < 0 ? -1 : 1, tReach = Math.max(Math.abs(lo), Math.abs(hi)) + 0.02;
-  const strSpan = (sg) => ({ reach: Math.max(st.reach ?? 0.62, sg === cSide ? tReach : 0), height: Math.max(0.022, sg === cSide ? carH + 0.04 : 0) });
+  // the rest of the street: a parked car, the neighbours' mailboxes, lookers on the sidewalk, kerbside trees
+  const parked = st.parked || null, mailboxes = st.mailboxes || [], lookers = st.lookers || null, kerbTrees = st.trees || [];
+  const strSpan = (sg) => {
+    let reach = Math.max(st.reach ?? 0.62, sg === cSide ? tReach : 0), height = Math.max(0.022, sg === cSide ? carH + 0.04 : 0);
+    if (parked && sg * parked.x > 0) { reach = Math.max(reach, Math.abs(parked.x) + 0.13 * sc); height = Math.max(height, carH + 0.02); }
+    for (const m of mailboxes) if (sg * m.x > 0) { reach = Math.max(reach, Math.abs(m.x) + 0.04); height = Math.max(height, 0.12); }
+    if (lookers && sg * lookers.x > 0) { reach = Math.max(reach, Math.abs(lookers.x) + 0.12); height = Math.max(height, 0.23); }
+    for (const t of kerbTrees) if (sg * t.x > 0) { reach = Math.max(reach, Math.abs(t.x) + t.w / 2 + 0.02); height = Math.max(height, t.h + 0.01); }
+    return { reach, height };
+  };
   const Y = [yardSpan(-1), yardSpan(1)], L = [lawnSpan(-1), lawnSpan(1)], S = [strSpan(-1), strSpan(1)];
   return {
-    tree, cones, blowups, fence, fenceH, lo, hi, sc, carH,
+    tree, cones, blowups, fence, fenceH, lo, hi, sc, carH, parked, mailboxes, lookers, kerbTrees,
     yard: { x0: y.x0 ?? 0.1, reach: Y.map((q) => q.reach), height: Y.map((q) => q.height) },
     lawn: { x0: l.x0 ?? -0.07, reach: L.map((q) => q.reach), height: L.map((q) => q.height), behind: l.behind ?? 0.03 },
     street: { x0: st.x0 ?? -0.48, reach: S.map((q) => q.reach), height: S.map((q) => q.height), strip: st.strip ?? 0.02 },
@@ -296,9 +308,31 @@ function makeOrnament(o) {
   return { swing, spin, mat, ph, proxy, targets: [d1, d2, cap, proxy] };
 }
 
+// ---------------------------------------------------------------- a looker seen from behind (they are all looking at the house)
+function makePerson(o) {
+  const h = o.h, g = new THREE.Group(), U = (v) => v * h;
+  const add = (sh, color, z = 0) => { const c = card(sh, { color, depth: 0.003, curveSegments: 10 }); c.position.z = z; g.add(c); return c; };
+  add(rect(U(-0.09), 0, U(-0.02), U(0.42)), o.legs || '#2E3B4E');
+  add(rect(U(0.02), 0, U(0.09), U(0.42)), o.legs || '#2E3B4E');
+  add(polyShape([[-0.17, 0.36], [0.17, 0.36], [0.15, 0.74], [0.1, 0.8], [-0.1, 0.8], [-0.15, 0.74]].map(([x, y]) => [U(x), U(y)])), o.coat, 0.001);
+  add(capsule(U(-0.15), U(0.74), U(-0.19), U(0.45), U(0.075)), o.coat, 0.0015);
+  add(ellipse(0, U(0.875), U(0.095), U(0.1)), o.hair, 0.002);
+  add(rect(U(-0.1), U(0.76), U(0.1), U(0.81)), o.scarf || '#C8392F', 0.0025);
+  if (o.hat) { add(ellipse(0, U(0.93), U(0.1), U(0.07)), o.hat, 0.003); add(ellipse(0, U(1.0), U(0.035), U(0.035)), '#F4F1E8', 0.0035); }
+  mergeStatic(g);
+  // the right arm on a brad at the shoulder: hanging, or raised to point (or to hold up a phone)
+  const arm = new THREE.Group(); arm.position.set(U(0.14), U(0.74), 0.0018);
+  arm.add(card(capsule(0, 0, 0, -U(0.3), U(0.075)), { color: o.coat, depth: 0.003, curveSegments: 8 }));
+  const hand = card(ellipse(0, -U(0.32), U(0.04), U(0.04)), { color: o.skin || '#E2C3A7', depth: 0.003, curveSegments: 8 }); hand.position.z = 0.0005; arm.add(hand);
+  let phone = null;
+  if (o.phone) { phone = card(rect(-U(0.035), -U(0.42), U(0.035), -U(0.3)), { color: '#26231F', depth: 0.003, curveSegments: 1 }); phone.position.z = 0.001; arm.add(phone); }
+  g.add(arm);
+  return { group: g, arm, phone };
+}
+
 // ---------------------------------------------------------------- the car of lookers: a side view facing +x, origin at its foot
-function makeCar(pal, sc) {
-  const C = { body: pal.car || '#4D6B8A', dark: pal.carDark || '#36506B', glass: pal.truckGlass || '#2C3742', tire: pal.tire || '#26231F', hub: pal.hub || '#B9B4AA', hair: ['#2A221E', '#6B4A32', '#C99A5B'] };
+function makeCar(pal, sc, o = {}) {
+  const C = { body: o.color || pal.car || '#4D6B8A', dark: o.dark || pal.carDark || '#36506B', glass: pal.truckGlass || '#2C3742', tire: pal.tire || '#26231F', hub: pal.hub || '#B9B4AA', hair: ['#2A221E', '#6B4A32', '#C99A5B'] };
   const L = 0.24, r = 0.019, wy = r + 0.002, x0 = -L / 2, x1 = L / 2;
   const out = [[x0 + 0.004, 0.018], [x1 - 0.006, 0.018], [x1, 0.026], [x1, 0.046], [x1 - 0.014, 0.054], [x1 - 0.058, 0.058], [x1 - 0.082, 0.09], [x0 + 0.03, 0.092], [x0 + 0.012, 0.07], [x0, 0.058], [x0, 0.026]];
   const box = [x0 - 0.002, 0, x1 + 0.002, 0.096];
@@ -310,12 +344,14 @@ function makeCar(pal, sc) {
     const wins = [[x1 - 0.064, 0.06, x1 - 0.084, 0.086, x1 - 0.112, 0.086, x1 - 0.112, 0.06], [x1 - 0.118, 0.06, x1 - 0.118, 0.086, x0 + 0.078, 0.086, x0 + 0.078, 0.06], [x0 + 0.072, 0.06, x0 + 0.072, 0.086, x0 + 0.032, 0.086, x0 + 0.018, 0.064]];
     wins.forEach((w, i) => {
       g.fillStyle = C.glass; g.beginPath(); g.moveTo(w[0], w[1]); for (let k = 2; k < 8; k += 2) g.lineTo(w[k], w[k + 1]); g.closePath(); g.fill();
+      if (o.empty) return;
       const hx = (w[0] + w[4]) / 2 + (i === 2 ? 0.004 : 0), hr = i === 2 ? 0.0085 : 0.0105;
       g.fillStyle = C.hair[i]; g.beginPath(); g.ellipse(hx, 0.07 + hr, hr, hr * 1.05, 0, 0, 7); g.fill();
       g.beginPath(); g.ellipse(hx, 0.062, hr * 1.5, 0.006, 0, Math.PI, 0); g.fill();
     });
     // the kid in the back points at the house
-    g.fillStyle = '#E2C3A7'; g.save(); g.translate(x0 + 0.06, 0.076); g.rotate(0.9); g.fillRect(0, -0.002, 0.016, 0.004); g.restore();
+    if (!o.empty) g.fillStyle = '#E2C3A7'; else g.fillStyle = 'rgba(0,0,0,0)';
+    g.save(); g.translate(x0 + 0.06, 0.076); g.rotate(0.9); g.fillRect(0, -0.002, 0.016, 0.004); g.restore();
     g.fillStyle = 'rgba(230,236,245,0.16)'; g.beginPath(); g.moveTo(x1 - 0.07, 0.06); g.lineTo(x1 - 0.062, 0.06); g.lineTo(x1 - 0.08, 0.086); g.lineTo(x1 - 0.088, 0.086); g.fill();
     g.strokeStyle = 'rgba(30,30,30,0.25)'; g.lineWidth = 0.0012; g.beginPath(); g.moveTo(x1 - 0.115, 0.024); g.lineTo(x1 - 0.115, 0.06); g.stroke(); g.beginPath(); g.moveTo(x0 + 0.075, 0.024); g.lineTo(x0 + 0.075, 0.06); g.stroke();
     g.fillStyle = 'rgba(30,30,30,0.4)'; g.fillRect(x1 - 0.1, 0.048, 0.01, 0.0025); g.fillRect(x0 + 0.09, 0.048, 0.01, 0.0025);
@@ -344,10 +380,54 @@ function makeCar(pal, sc) {
   return { root, wheels, r: r * sc, L: L * sc, lights: { head, beam, tail, flash } };
 }
 
+// ---------------------------------------------------------------- a tree: one die-cut crown printed with mini lights (lit by its emissive map)
+function makeTree(pal, R, T, o = {}) {
+  const crownY0 = T.h * 0.3;
+  const tw = T.w / 2, cx = T.x;
+  const blobs = [[0, 0.62, 0.62, 0.34], [-0.5, 0.48, 0.42, 0.26], [0.52, 0.5, 0.42, 0.27], [-0.2, 0.82, 0.42, 0.2], [0.25, 0.8, 0.4, 0.2], [0.02, 0.4, 0.7, 0.16]]; // [x, y, rx, ry] in crown units
+  const crownBox = [cx - tw - 0.01, crownY0 - 0.01, cx + tw + 0.01, T.h + 0.01];
+  const toW = (bx, by, rx, ry) => [cx + bx * tw * 0.98, crownY0 + by * (T.h - crownY0), rx * tw * 0.98, ry * (T.h - crownY0) * 1.15];
+  const lights = []; const LC = o.lights || ['#FF4A3A', '#3CCB6A', '#3F7BFF', '#FFB23A', '#E85BD0', '#FFF1D0'];
+  for (let i = 0; i < (o.n ?? 420); i++) { const [bx, by, rx, ry] = toW(...blobs[i % blobs.length]); const a = R() * 6.283, d = Math.sqrt(R()) * 0.9; lights.push([bx + Math.cos(a) * rx * d, by + Math.sin(a) * ry * d, LC[i % LC.length]]); }
+  const drawCrown = (lit) => (g) => {
+    if (lit) { g.fillStyle = '#000'; g.fillRect(crownBox[0], crownBox[1], crownBox[2] - crownBox[0], crownBox[3] - crownBox[1]); }
+    else {
+      g.fillStyle = (o.color || pal.yardTree || '#3D6346'); g.fillRect(crownBox[0], crownBox[1], crownBox[2] - crownBox[0], crownBox[3] - crownBox[1]);
+      for (const bl of blobs) { const [bx, by, rx, ry] = toW(...bl); g.fillStyle = 'rgba(0,0,0,0.12)'; g.beginPath(); g.ellipse(bx + rx * 0.1, by - ry * 0.35, rx * 0.9, ry * 0.55, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(200,230,170,0.12)'; g.beginPath(); g.ellipse(bx - rx * 0.3, by + ry * 0.35, rx * 0.5, ry * 0.35, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < 500; i++) { const x = crownBox[0] + R() * (crownBox[2] - crownBox[0]), y = crownBox[1] + R() * (crownBox[3] - crownBox[1]); g.fillStyle = R() < 0.5 ? 'rgba(20,40,25,0.2)' : 'rgba(170,200,140,0.16)'; g.beginPath(); g.ellipse(x, y, 0.005, 0.003, R() * 3, 0, 7); g.fill(); }
+    }
+    for (const [x, y, c] of lights) { g.fillStyle = lit ? c : 'rgba(250,245,225,0.75)'; g.beginPath(); g.arc(x, y, lit ? 0.0021 : 0.0015, 0, 7); g.fill(); }
+  };
+  const mat = paperMaterial('#fff', { map: printTexture(crownBox, drawCrown(false), 2000, 2048), emissiveMap: printTexture(crownBox, drawCrown(true), 1200, 1024), emissive: '#ffffff' });
+  const crown = new THREE.Group();
+  // one die-cut crown: the union of the blobs, traced as rays from the middle (it is star-shaped)
+  const ccx = cx, ccy = crownY0 + 0.55 * (T.h - crownY0), outline = [];
+  for (let i = 0; i < 180; i++) {
+    const a = (i / 180) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+    let best = 0.01;
+    for (const bl of blobs) {
+      const [bx, by, rx, ry] = toW(...bl), ox = (ccx - bx) / rx, oy = (ccy - by) / ry, ux = dx / rx, uy = dy / ry;
+      const A = ux * ux + uy * uy, B = 2 * (ox * ux + oy * uy), C = ox * ox + oy * oy - 1, disc = B * B - 4 * A * C;
+      if (disc >= 0) best = Math.max(best, (-B + Math.sqrt(disc)) / (2 * A));
+    }
+    outline.push([ccx + dx * best, ccy + dy * best]);
+  }
+  const cc = card(polyShape(outline), { material: mat, edgeColor: (o.color || pal.yardTree || '#3D6346'), edgeMix: 0.08, depth: 0.005, uvBox: crownBox, curveSegments: 1 }); cc.position.z = 0.004; crown.add(cc);
+  // the trunk and two limbs
+  const tc = pal.trunk || '#6E5A44';
+  crown.add(card(polyShape([[cx - 0.016, 0], [cx + 0.016, 0], [cx + 0.011, crownY0 + 0.05], [cx - 0.011, crownY0 + 0.05]]), { color: tc, depth: 0.006, curveSegments: 1 }));
+  crown.add(card(polyShape([[cx - 0.006, crownY0 - 0.02], [cx + 0.004, crownY0 - 0.01], [cx - 0.07, crownY0 + 0.06], [cx - 0.08, crownY0 + 0.055]]), { color: tc, depth: 0.005, curveSegments: 1 }));
+  crown.add(card(polyShape([[cx + 0.004, crownY0 - 0.015], [cx + 0.012, crownY0 - 0.005], [cx + 0.08, crownY0 + 0.07], [cx + 0.07, crownY0 + 0.075]]), { color: tc, depth: 0.005, curveSegments: 1 }));
+  mergeStatic(crown);
+  const halo = flatHalo('#FFD9A0', T.w * 1.2, (T.h - crownY0) * 1.3); halo.position.set(cx, (crownY0 + T.h) / 2, -0.004); 
+  return { crown, mat, halo };
+}
+
 // ---------------------------------------------------------------- the piece
 export function inflatables(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), p = plan(s);
   const parts = [], pokes = [], proxies = [], items = []; // items: things that light / inflate, each with its wave step k
+  const nightItems = []; // the neighbours' own lights: on at night, never on the cord
   const R = rng(s.seed ?? 12);
   const layer = (key) => {
     const q = p[key], frames = layerFrames(q.x0, theta, gamma), halves = { left: new THREE.Group(), right: new THREE.Group() };
@@ -359,45 +439,9 @@ export function inflatables(ctx, s) {
   // ======== the yard: a tree hung with giant ornaments, cone trees of light
   const T = p.tree, crownY0 = T.h * 0.3;
   {
-    const tw = T.w / 2, cx = T.x;
-    const blobs = [[0, 0.62, 0.62, 0.34], [-0.5, 0.48, 0.42, 0.26], [0.52, 0.5, 0.42, 0.27], [-0.2, 0.82, 0.42, 0.2], [0.25, 0.8, 0.4, 0.2], [0.02, 0.4, 0.7, 0.16]]; // [x, y, rx, ry] in crown units
-    const crownBox = [cx - tw - 0.01, crownY0 - 0.01, cx + tw + 0.01, T.h + 0.01];
-    const toW = (bx, by, rx, ry) => [cx + bx * tw * 0.98, crownY0 + by * (T.h - crownY0), rx * tw * 0.98, ry * (T.h - crownY0) * 1.15];
-    const lights = []; const LC = ['#FF4A3A', '#3CCB6A', '#3F7BFF', '#FFB23A', '#E85BD0', '#FFF1D0'];
-    for (let i = 0; i < 420; i++) { const [bx, by, rx, ry] = toW(...blobs[i % blobs.length]); const a = R() * 6.283, d = Math.sqrt(R()) * 0.9; lights.push([bx + Math.cos(a) * rx * d, by + Math.sin(a) * ry * d, LC[i % LC.length]]); }
-    const drawCrown = (lit) => (g) => {
-      if (lit) { g.fillStyle = '#000'; g.fillRect(crownBox[0], crownBox[1], crownBox[2] - crownBox[0], crownBox[3] - crownBox[1]); }
-      else {
-        g.fillStyle = pal.yardTree || '#3D6346'; g.fillRect(crownBox[0], crownBox[1], crownBox[2] - crownBox[0], crownBox[3] - crownBox[1]);
-        for (const bl of blobs) { const [bx, by, rx, ry] = toW(...bl); g.fillStyle = 'rgba(0,0,0,0.12)'; g.beginPath(); g.ellipse(bx + rx * 0.1, by - ry * 0.35, rx * 0.9, ry * 0.55, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(200,230,170,0.12)'; g.beginPath(); g.ellipse(bx - rx * 0.3, by + ry * 0.35, rx * 0.5, ry * 0.35, 0, 0, 7); g.fill(); }
-        for (let i = 0; i < 500; i++) { const x = crownBox[0] + R() * (crownBox[2] - crownBox[0]), y = crownBox[1] + R() * (crownBox[3] - crownBox[1]); g.fillStyle = R() < 0.5 ? 'rgba(20,40,25,0.2)' : 'rgba(170,200,140,0.16)'; g.beginPath(); g.ellipse(x, y, 0.005, 0.003, R() * 3, 0, 7); g.fill(); }
-      }
-      for (const [x, y, c] of lights) { g.fillStyle = lit ? c : 'rgba(250,245,225,0.75)'; g.beginPath(); g.arc(x, y, lit ? 0.0021 : 0.0015, 0, 7); g.fill(); }
-    };
-    const mat = paperMaterial('#fff', { map: printTexture(crownBox, drawCrown(false), 2000, 2048), emissiveMap: printTexture(crownBox, drawCrown(true), 1200, 1024), emissive: '#ffffff' });
-    const crown = new THREE.Group();
-    // one die-cut crown: the union of the blobs, traced as rays from the middle (it is star-shaped)
-    const ccx = cx, ccy = crownY0 + 0.55 * (T.h - crownY0), outline = [];
-    for (let i = 0; i < 180; i++) {
-      const a = (i / 180) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
-      let best = 0.01;
-      for (const bl of blobs) {
-        const [bx, by, rx, ry] = toW(...bl), ox = (ccx - bx) / rx, oy = (ccy - by) / ry, ux = dx / rx, uy = dy / ry;
-        const A = ux * ux + uy * uy, B = 2 * (ox * ux + oy * uy), C = ox * ox + oy * oy - 1, disc = B * B - 4 * A * C;
-        if (disc >= 0) best = Math.max(best, (-B + Math.sqrt(disc)) / (2 * A));
-      }
-      outline.push([ccx + dx * best, ccy + dy * best]);
-    }
-    const cc = card(polyShape(outline), { material: mat, edgeColor: pal.yardTree || '#3D6346', edgeMix: 0.08, depth: 0.005, uvBox: crownBox, curveSegments: 1 }); cc.position.z = 0.004; crown.add(cc);
-    // the trunk and two limbs
-    const tc = pal.trunk || '#6E5A44';
-    crown.add(card(polyShape([[cx - 0.016, 0], [cx + 0.016, 0], [cx + 0.011, crownY0 + 0.05], [cx - 0.011, crownY0 + 0.05]]), { color: tc, depth: 0.006, curveSegments: 1 }));
-    crown.add(card(polyShape([[cx - 0.006, crownY0 - 0.02], [cx + 0.004, crownY0 - 0.01], [cx - 0.07, crownY0 + 0.06], [cx - 0.08, crownY0 + 0.055]]), { color: tc, depth: 0.005, curveSegments: 1 }));
-    crown.add(card(polyShape([[cx + 0.004, crownY0 - 0.015], [cx + 0.012, crownY0 - 0.005], [cx + 0.08, crownY0 + 0.07], [cx + 0.07, crownY0 + 0.075]]), { color: tc, depth: 0.005, curveSegments: 1 }));
-    mergeStatic(crown);
-    Y.halves[sideOf(cx)].add(crown);
-    const halo = flatHalo('#FFD9A0', T.w * 1.2, (T.h - crownY0) * 1.3); halo.position.set(cx, (crownY0 + T.h) / 2, -0.004); Y.halves[sideOf(cx)].add(halo);
-    items.push({ k: 0.55, set(pw) { mat.emissiveIntensity = 1.25 * pw; halo.material.opacity = 0.1 * pw * night.k; } });
+    const yt = makeTree(pal, R, T);
+    Y.halves[sideOf(T.x)].add(yt.crown, yt.halo);
+    items.push({ k: 0.55, set(pw) { yt.mat.emissiveIntensity = 1.25 * pw; yt.halo.material.opacity = 0.1 * pw * night.k; } });
   }
   // the ornaments
   const ornaments = (s.yard?.ornaments || ORNAMENTS).map((o, i) => {
@@ -491,7 +535,7 @@ export function inflatables(ctx, s) {
     };
     pokes.push({ targets, run, hover(on) { root.position.z = -p.lawn.behind + (on ? 0.004 : 0); } });
     const k = 0.1 + 0.07 * i;
-    items.push({ k, set(pw) { st.pw = pw; } });
+    (b.rival ? nightItems : items).push({ k, set(pw) { st.pw = pw; } }); // a neighbour's lone blow-up is on its own circuit
     return { b, P, root, sway, body, neck, halo, st };
   });
   // the inflatables' light on the lawn in front of them (night)
@@ -528,6 +572,69 @@ export function inflatables(ctx, s) {
   const cs = { x: 0, dir: 1, dist: 0, hop: 9, flash: 0 };
   const honk = () => { if (cs.hop > 0.7) { cs.hop = 0; cs.flash = 1; } };
   pokes.push({ targets: carTargets, run: honk, hover(on) { slide.position.z = off + (on ? 0.003 : 0); } });
+
+
+  // ---- the rest of the street: a parked car, mailboxes, lookers on the sidewalk, kerbside trees
+  const keepS = [];
+  if (p.parked) {
+    const pc = makeCar(pal, sc, { color: p.parked.color || '#8E8A80', dark: p.parked.dark || '#6E6A62', empty: true });
+    const hold = new THREE.Group(); hold.position.set(p.parked.x, 0.004, off); hold.add(pc.root);
+    if (p.parked.dir === -1) { pc.root.rotation.y = Math.PI; pc.root.position.z = 0.004; }
+    hold.add(aoStrip(-pc.L / 2, pc.L / 2, 0.03, 0.35));
+    S.halves[sideOf(p.parked.x)].add(noAO(hold));
+  }
+  for (const m of p.mailboxes) {
+    const g = new THREE.Group(); g.position.set(m.x, 0, 0.012);
+    g.add(card(rect(-0.006, 0, 0.006, 0.075), { color: pal.wood || '#9A7550', edgeColor: pal.woodDark || '#6E5238', depth: 0.01, curveSegments: 1 }));
+    const bw = 0.04, bh = 0.034, body = card(roundRect(-bw / 2, 0.075, bw / 2, 0.075 + bh, 0.016, [0, 0, 1, 1]), { color: m.color || '#2E2E30', depth: 0.03, curveSegments: 6 }); g.add(body);
+    const fl = card(polyShape([[bw / 2 + 0.002, 0.08], [bw / 2 + 0.006, 0.08], [bw / 2 + 0.006, 0.1], [bw / 2 + 0.02, 0.1], [bw / 2 + 0.02, 0.114], [bw / 2 + 0.002, 0.114]]), { color: '#C8392F', depth: 0.002, curveSegments: 1 }); fl.position.z = 0.012; g.add(fl);
+    if (m.bow) for (const sx of [-1, 1]) { const bo = card(ellipse(sx * 0.009, 0.06, 0.01, 0.006, sx * 0.35), { color: '#B8403A', depth: 0.003, curveSegments: 8 }); bo.position.z = 0.007; g.add(bo); }
+    mergeStatic(g); S.halves[sideOf(m.x)].add(g);
+  }
+  const lookers = [];
+  if (p.lookers) {
+    const g = new THREE.Group(); g.position.set(p.lookers.x, 0, -(p.lookers.behind ?? 0.03));
+    const folks = p.lookers.people || [
+      { dx: -0.05, h: 0.17, coat: '#7A4A5A', hat: '#E9CF8A', hair: '#2A221E', phone: true },
+      { dx: 0.0, h: 0.105, coat: '#E0A13A', hat: '#C8392F', hair: '#6B4A32', point: true, scarf: '#3E8A5A' },
+      { dx: 0.05, h: 0.165, coat: '#3E5A73', hair: '#4A3A30', scarf: '#E9CF8A' },
+    ];
+    folks.forEach((o, i) => {
+      const pp = makePerson(o); pp.group.position.set(o.dx, 0, i * 0.002); g.add(pp.group);
+      const glow = o.phone ? flatHalo('#CFE0FF', 0.05) : null;
+      if (glow) { glow.position.set(0, -0.36 * o.h, 0.006); pp.arm.add(glow); }
+      lookers.push({ ...pp, o, glow, ph: i * 2.1 });
+    });
+    g.add(aoStrip(-0.09, 0.09, 0.03, 0.3));
+    S.halves[sideOf(p.lookers.x)].add(noAO(g)); keepS.push(g);
+  }
+  for (const t of p.kerbTrees) {
+    const kt = makeTree(pal, R, t, { lights: t.lights || ['#FFF1D0', '#FFE3A6'], n: t.lit === false ? 0 : (t.n ?? 140), color: t.color || '#46684A' });
+    const g = new THREE.Group(); g.position.z = -0.012; g.add(kt.crown, kt.halo); S.halves[sideOf(t.x)].add(g);
+    nightItems.push({ set(pw) { kt.mat.emissiveIntensity = 1.0 * pw; kt.halo.material.opacity = 0.06 * pw; } });
+  }
+
+  // ---- the neighbours' own lights, glued on their layers: a modest string or two, porch lamps (night only)
+  const hostLayer = (on, layer) => { const f = ctx.pieces[on]?.mount?.layers?.[layer ?? 0]?.frames; if (!f) throw new Error(`inflatables: '${on}' has no layer ${layer ?? 0} to hang lights on`); return f; };
+  const onHost = (on, layer, side, obj) => { const f = hostLayer(on, layer); parts.push({ obj: noAO(obj), frame: (sp, m) => m.copy(f(sp)[side]) }); };
+  for (const st of s.neighbours?.strings || []) {
+    const list = [], step = st.step ?? 0.012, span = st.span ?? 0.05;
+    for (let x = st.x0; x <= st.x1 + 1e-6; x += step) { const f = ((x - st.x0) % span) / span; list.push({ x, y: st.y - (st.sag ?? 0.005) * Math.sin(Math.PI * f), c: st.c || '#FFE3A6' }); }
+    for (const side of ['left', 'right']) {
+      const li = list.filter((b) => sideOf(b.x) === side); if (!li.length) continue;
+      const B = makeBulbs(li, { r: st.r ?? 0.0026, z: 0.006, halo: st.halo ?? 0.02, haloK: 0.6 });
+      onHost(st.on, st.layer, side, B.group); nightItems.push({ set(pw, t) { B.set(pw, t, night.k); } });
+    }
+  }
+  for (const pc of s.neighbours?.porches || []) {
+    const g = new THREE.Group(), glass = new THREE.MeshStandardMaterial({ color: '#F6E7BE', emissive: new THREE.Color('#FFD08A'), emissiveIntensity: 0, roughness: 0.5 });
+    g.add(card(rect(pc.x - 0.0065, pc.y - 0.01, pc.x + 0.0065, pc.y + 0.01), { color: '#2E2B27', depth: 0.004, curveSegments: 1 }));
+    const gl = card(rect(pc.x - 0.0042, pc.y - 0.007, pc.x + 0.0042, pc.y + 0.006), { material: glass, edgeColor: '#2E2B27', depth: 0.002, curveSegments: 1 }); gl.position.z = 0.0025; g.add(gl);
+    const halo = flatHalo('#FFC878', pc.size ?? 0.1); halo.position.set(pc.x, pc.y - 0.01, 0.006); g.add(halo);
+    g.position.z = 0.004;
+    onHost(pc.on, pc.layer, sideOf(pc.x), g);
+    nightItems.push({ set(pw) { glass.emissiveIntensity = 1.8 * pw; halo.material.opacity = 0.5 * pw; } });
+  }
 
   // ======== lights on the house (on the host's own layers)
   if (s.house?.on) {
@@ -587,7 +694,7 @@ export function inflatables(ctx, s) {
   const keep = new Set();
   for (const ob of ornaments) keep.add(ob.swing);
   for (const bu of blowups) keep.add(bu.root);
-  keep.add(slide); keep.add(cut);
+  keep.add(slide); keep.add(cut); for (const g of keepS) keep.add(g);
   for (const L of [Y, Lw, S]) {
     for (const side of ['left', 'right']) {
       mergeStatic(L.halves[side], (o) => keep.has(o));
@@ -597,20 +704,30 @@ export function inflatables(ctx, s) {
     }
   }
 
-  // ======== the extension cord: a pull-tab that plugs it all in (it stays in until pushed back)
-  let plugGoal = 0, plugK = 0;
-  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || pal.cord || '#E07A2E', springBack: false, onEnd() { plugGoal = tab.k > 0.45 ? 1 : 0; } });
+  // ======== the extension cord: a pull-tab that springs back. Every pull plugs it all in from the start: by day the
+  // wave runs, everything stays lit `hold` seconds, then goes dark again; at night (all on anyway) a pull sets off a
+  // bright flare and every inflatable bounces.
+  let P = 0, tNow = 0, holdUntil = -1, fired = false, flare = 0;
+  const fire = () => {
+    fired = true;
+    holdUntil = Math.max(holdUntil, tNow + (s.tab?.hold ?? 5));
+    if (night.k > 0.5) { flare = 1; blowups.forEach((bu, i) => { if (!bu.b.rival) bu.st.hopAt = tNow + 0.1 + i * 0.12; }); }
+  };
+  const tab = makePullTab(ctx, {
+    ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || pal.cord || '#E07A2E', backTime: s.tab?.backTime ?? 0.5,
+    onBegin() { fired = false; if (night.k < 0.5) { P = 0; holdUntil = -1; } }, // unplug, so this pull replays the wave from dark
+    onEnd() { if (!fired && tab.k > 0.3) fire(); if (fired) holdUntil = Math.max(holdUntil, tNow + (s.tab?.hold ?? 5) * 0.8); },
+  });
   parts.push(tab.part); proxies.push(...tab.proxies);
 
   // ======== power, and the wave
-  let P = 0, tNow = 0;
   let placeAll = () => {};
   ctx.lamp((k) => {
     // a jump (the page opened at night, or the theme was set at once) lands lit and standing; a dial turn runs the wave
     const jump = Math.abs(k - night.k) > 0.5;
     night.k = k;
     if (jump) {
-      P = Math.max(k, plugK);
+      P = Math.max(k, tNow < holdUntil ? 1 : 0);
       for (const it of items) it.set(sstep(it.k * 0.55, it.k * 0.55 + 0.45, P), tNow);
       for (const bu of blowups) { bu.st.f = bu.st.pw; bu.st.v = 0; }
     }
@@ -633,10 +750,12 @@ export function inflatables(ctx, s) {
   };
   cs.x = far; cs.dir = toward;
   placeAll = (t, dt) => {
-    for (const it of items) it.set(sstep(it.k * 0.55, it.k * 0.55 + 0.45, P), t);
+    const boost = 1 + 1.1 * flare;
+    for (const it of items) it.set(sstep(it.k * 0.55, it.k * 0.55 + 0.45, P) * boost, t);
+    for (const it of nightItems) it.set(night.k, t);
     for (const bu of blowups) {
       const { st, body, neck, sway, halo, P: pp, b } = bu;
-      const f = Math.max(0, Math.min(1.15, st.f)), fs = Math.min(1, f);
+      const f = Math.max(0, Math.min(1.12, st.f)), fs = Math.min(1, f);
       // slumped: the body sags to about half and leans, the head flops over sideways (face and hat still facing the reader)
       const sy = 0.52 + 0.48 * f, sx = 1 + 0.1 * (1 - fs);
       const hp = st.hop < 0.7 ? hop(st.hop / 0.7, 0.018) : { y: 0, sx: 1, sy: 1 };
@@ -646,7 +765,7 @@ export function inflatables(ctx, s) {
       neck.scale.setScalar(0.9 + 0.1 * fs);
       sway.position.y = hp.y;
       sway.rotation.z = st.a + 0.2 * (1 - fs) * st.side;
-      for (const m of [pp.body.mat, pp.head.mat]) m.emissiveIntensity = 0.62 * st.pw * fs;
+      for (const m of [pp.body.mat, pp.head.mat]) m.emissiveIntensity = 0.62 * Math.min(1.9, st.pw) * fs;
       halo.material.opacity = 0.35 * st.pw * fs * (0.25 + 0.75 * night.k);
       void b;
     }
@@ -665,20 +784,20 @@ export function inflatables(ctx, s) {
     targets: pokes.flatMap((pk) => pk.targets),
     drag: tab.drag, nudge: () => tab.nudge(),
     actions: {
-      plug(k = 1) { plugGoal = k > 0.45 ? 1 : 0; plugK = k; tab.set(k); },
+      plug() { if (night.k < 0.5) P = 0; fire(); },
       honk,
       wobble(i = 0) { pokes[ornaments.length + i]?.run(); },
       spin(i = 0) { pokes[i]?.run(); },
     },
     tick(t, dt, loops) {
       tNow = t; const rawDt = Math.min(dt, 0.5); dt = Math.min(dt, 0.05);
-      // the cord: follows the hand while it is held, then settles in or out
-      if (tab.pulling) plugK = tab.k;
-      else if (Math.abs(plugK - plugGoal) > 1e-4) { plugK += (plugGoal - plugK) * Math.min(1, rawDt * 10); if (Math.abs(plugK - plugGoal) < 2e-3) plugK = plugGoal; tab.set(plugK); }
+      // the cord: a pull past half way plugs it in (once per pull); the hold keeps it lit after the tab springs back
+      if (tab.pulling && !fired && tab.k > 0.55) fire();
       const busy = tab.tick(dt);
-      const want = Math.max(night.k, tab.k);
-      // power runs up in a wave (about 1.4 s), and drops a little faster
-      if (tab.pulling) P = want; else P += Math.sign(want - P) * Math.min(Math.abs(want - P), rawDt * (want > P ? 0.75 : 1.4));
+      const want = Math.max(night.k, tab.k * 0.6, t < holdUntil ? 1 : 0);
+      // power runs up in a wave (about 1.2 s), and drops a little faster
+      P += Math.sign(want - P) * Math.min(Math.abs(want - P), rawDt * (want > P ? 0.85 : 1.2));
+      flare = Math.max(0, flare - rawDt / 1.3);
       // each inflatable fills toward its own share of the wave, with a springy overshoot as it stands up
       for (const bu of blowups) {
         const st = bu.st, target = st.pw;
@@ -690,7 +809,16 @@ export function inflatables(ctx, s) {
           if (st.f < -0.05) { st.f = -0.05; st.v = 0; }
           st.av += (-30 * (st.a - wind) - 3.2 * st.av) * h; st.a += st.av * h;
         }
+        if (st.hopAt != null && t >= st.hopAt) { st.hop = 0; st.hopAt = null; }
         if (st.hop < 0.7) st.hop += rawDt;
+      }
+      // the lookers: the kid points now and then, the phone goes up (its screen glows on them at night)
+      for (const lk of lookers) {
+        const cyc = (t + lk.ph * 3) % 7, up = loops ? sstep(0, 0.6, cyc) * (1 - sstep(3.2, 3.9, cyc)) : 1;
+        if (lk.o.point) lk.arm.rotation.z = 0.15 + up * (2.35 + 0.12 * Math.sin(t * 5));
+        else if (lk.o.phone) lk.arm.rotation.z = 0.1 + 2.9 * up;
+        else lk.arm.rotation.z = 0.1;
+        if (lk.glow) lk.glow.material.opacity = 0.55 * night.k * up;
       }
       for (const ob of ornaments) if (ob.st.spinT < 1) ob.st.spinT = Math.min(1, ob.st.spinT + rawDt / 1.8);
       // the car of lookers
@@ -708,7 +836,7 @@ export function inflatables(ctx, s) {
         car.root.position.y = 0.018 * up; car.root.rotation.z = 0.05 * up;
       }
       placeAll(t, dt);
-      return busy || loops || P > 0.001 || cs.flash > 0 ? 'fast' : false;
+      return busy || loops || P > 0.001 || cs.flash > 0 || flare > 0 ? 'fast' : false;
     },
     mount: { layers: [Y, Lw, S].map((L) => ({ x0: L.x0, frames: L.frames })), frames: S.frames, x0: p.street.x0, theta, gamma },
   };

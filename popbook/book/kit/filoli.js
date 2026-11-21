@@ -346,7 +346,7 @@ function shopFacade(pal, s, ly, page, winMats) {
 // a house); bulbs: true prints bulbs along the facade's top and side edges, lit at night.
 export function estate(ctx, s) {
   const pal = s.colors ? { ...ctx.palette, ...s.colors } : ctx.palette, parts = [], page = s.page || 'far';
-  const winMats = [];
+  const winMats = [], porchGlows = [];
   for (const ly of s.layers) {
     if (ly.kind === 'trees') {
       const { top, crowns } = treeProfile(ly.x0, ly.x1, ly.h, ly.seed ?? 3, ly);
@@ -392,6 +392,7 @@ export function estate(ctx, s) {
       const box = [-w, 0, w, hf];
       const bays = s.bays ?? 7, bw = 0.042, mx = 0.075;
       const bx = (i) => -w + mx + ((2 * w - 2 * mx) * i) / (bays - 1);
+      const porchX = [bx((bays - 1) / 2) - 0.042, bx((bays - 1) / 2) + 0.042];
       const rows = [[0.032, 0.066], [0.124, 0.056]];
       const win = (g, x, y0, hh, frame) => {
         if (frame) { g.fillStyle = pal.trim; g.fillRect(x - bw / 2 - 0.005, y0 - 0.005, bw + 0.01, hh + 0.01); }
@@ -423,6 +424,11 @@ export function estate(ctx, s) {
           } else win(g, x, rows[0][0], rows[0][1], true);
           win(g, x, rows[1][0], rows[1][1], true);
         }
+        if (s.porch) for (const lx of porchX) { // option porch (off): a carriage lantern each side of the door
+          g.fillStyle = '#2E2B27'; g.fillRect(lx - 0.0075, 0.058, 0.015, 0.003); g.fillRect(lx - 0.0055, 0.061, 0.011, 0.02);
+          g.beginPath(); g.moveTo(lx - 0.0085, 0.081); g.lineTo(lx + 0.0085, 0.081); g.lineTo(lx, 0.09); g.fill();
+          g.fillStyle = pal.lampGlass || '#F6E7BE'; g.fillRect(lx - 0.0038, 0.063, 0.0076, 0.016);
+        }
       }, 1400, 2048);
       const em = printTexture(box, (g) => {
         g.fillStyle = '#000'; g.fillRect(-w, 0, 2 * w, hf);
@@ -430,18 +436,26 @@ export function estate(ctx, s) {
         for (let i = 0; i < bays; i++) for (const [ri, [y0, hh]] of rows.entries()) {
           const x = bx(i);
           if (ri === 0 && i === (bays - 1) / 2) { g.fillStyle = '#ffcf8a'; g.beginPath(); g.arc(x, 0.07, 0.018, Math.PI, 0, true); g.fill(); continue; }
-          if (r() < 0.22) continue; // a few rooms stay dark
+          if (r() < (s.darkRooms ?? 0.22)) continue; // a few rooms stay dark (option darkRooms, the share)
           g.fillStyle = r() < 0.5 ? '#ffd9a0' : '#ffc27a'; g.fillRect(x - bw / 2, y0, bw, hh);
           g.fillStyle = '#000'; g.fillRect(x - 0.001, y0, 0.002, hh); g.fillRect(x - bw / 2, y0 + hh * 0.5 - 0.001, bw, 0.002);
+        }
+        if (s.porch) { // the porch: the lanterns' glass, and a soft wash of their light on the wall round the door
+          const dx = bx((bays - 1) / 2), gr = g.createRadialGradient(dx, 0.07, 0.005, dx, 0.06, 0.075);
+          gr.addColorStop(0, 'rgba(255,200,130,0.8)'); gr.addColorStop(1, 'rgba(255,200,130,0)');
+          g.fillStyle = gr; g.fillRect(dx - 0.08, 0, 0.16, 0.15);
+          g.fillStyle = '#ffe2a8'; for (const lx of porchX) g.fillRect(lx - 0.0038, 0.063, 0.0076, 0.016);
         }
       }, 700, 1024);
       const mat = paperMaterial('#fff', { map: tex, emissiveMap: em, emissive: '#ffc98a' });
       winMats.push(mat);
       const mesh = card(polyShape(pts), { material: mat, edgeColor: pal.brick, depth: 0.005, uvBox: box, curveSegments: 1 });
-      parts.push(wallPart(new THREE.Group().add(mesh), page, s.x ?? 0, ly.u), aoPart(page, -w, w, ly.u, 0.04, 0.32));
+      const wall = new THREE.Group().add(mesh);
+      for (const lx of s.porch ? porchX : []) { const gl = glowSprite(pal.bulbGlow || pal.lamp || '#FFD08A', 0.09); gl.position.set(lx, 0.071, 0.008); wall.add(gl); porchGlows.push(gl); }
+      parts.push(wallPart(wall, page, s.x ?? 0, ly.u), aoPart(page, -w, w, ly.u, 0.04, 0.32));
     }
   }
-  ctx.lamp((k) => { for (const m of winMats) m.emissiveIntensity = 1.5 * k; });
+  ctx.lamp((k) => { for (const m of winMats) m.emissiveIntensity = (s.winGlow ?? 1.5) * k; for (const gl of porchGlows) gl.material.opacity = 0.85 * k; });
   return { parts };
 }
 

@@ -604,11 +604,116 @@ export function fogLever(ctx, s) {
 }
 
 // ---------------------------------------------------------------- sky dial (volvelle) -> Day / Night
+// The optional cover: a horizon. A low, wide printed band of tree crowns (or a hill) glued on the host layer in front
+// of the dial, hiding its lower half, so the sun and the moon rise and set behind the tree line as the dial turns.
+// The upper half and its knurled rim stay free: that is the grip. Sizes below are in dial radii about its centre;
+// u runs along the layer (u < 0 is the dial's outer side), v up.
+const COVER = { half: 1.5, top: 0.2 };
+function coverSpec(s) {
+  if (!s.cover) return null;
+  const c = s.cover === true ? {} : s.cover, [, cy] = s.center || [-0.55, 0.15], r = s.r ?? 0.14;
+  const w = c.width ?? 2 * COVER.half;
+  return { style: c.style || 'trees', decor: c.decor || ['snow'], lights: c.lights ?? 11, half: w / 2, drop: c.drop ?? 1.2, base: c.base ?? Math.max(0, cy - 1.9 * r), z: c.z ?? 0.006, seed: c.seed ?? 4, c };
+}
+// the horizon's top edge: crowns (circles, a few spires) like the estate tree line, or a smooth hill; never below the
+// disc's centre line across the disc, so only its sky half shows; tapering to the foot at both ends
+function coverProfile(cv, by) {
+  const r = rng(cv.seed), crowns = [], H = cv.half;
+  if (cv.style !== 'hill') {
+    for (let u = -H - 0.1; u < H + 0.2;) {
+      const rc = (0.32 + 0.28 * r()) * (Math.abs(u) > 1 ? 0.8 : 1), spire = cv.style === 'pines' || r() < 0.15;
+      const hc = 0.02 + 0.17 * r();
+      crowns.push({ u, rc: spire ? rc * 0.62 : rc, hc: spire ? hc + 0.03 : hc, spire });
+      u += rc * (0.75 + r() * 0.45);
+    }
+  }
+  const top = (u) => {
+    let v = -9;
+    if (cv.style === 'hill') v = 0.12 - 0.12 * u * u;
+    else for (const c of crowns) {
+      const d = Math.abs(u - c.u); if (d >= c.rc) continue;
+      v = Math.max(v, c.spire ? c.hc + c.rc * 0.3 - d * 1.6 : c.hc - c.rc + Math.sqrt(c.rc * c.rc - d * d));
+    }
+    if (Math.abs(u) < 1.03) v = Math.max(v, 0.05);
+    v -= (cv.drop ?? 1.2) * Math.max(0, Math.abs(u) - 0.98); // the line runs down at both ends, into the trees behind
+    const e = Math.min(1, (H - Math.abs(u)) / 0.2);
+    return by + (Math.max(v, by + 0.05) - by) * Math.sqrt(Math.max(0.02, e));
+  };
+  return { top, crowns };
+}
+function dialCover(pal, cv, r, sgn, by) {
+  const c = cv.c, P = (k, d) => (k && (pal[k] || (k[0] === '#' || k.startsWith('rgb') ? k : null))) || d;
+  const body = P(c.color, pal.trees || '#2F5240'), dark = P(c.dark, 'rgba(0,0,0,0.13)');
+  const snow = P(c.snow, pal.snow || '#F4F1EA'), bulbCol = P(c.bulb, pal.bulb || '#F3E3BF'), glowCol = P(c.glow, pal.bulbGlow || pal.lamp || '#FFD08A');
+  const { top, crowns } = coverProfile(cv, by), H = cv.half;
+  const X = (u) => u * sgn * r, Y = (v) => v * r, R = (k) => k * r;
+  const edge = []; for (let u = -H; u <= H + 1e-6; u += 0.02) edge.push([u, top(u)]);
+  const outline = [...edge.map(([u, v]) => [X(u), Y(v)]), [X(H), Y(by)], [X(-H), Y(by)]];
+  const xs = outline.map((p) => p[0]), box = [Math.min(...xs), Y(by), Math.max(...xs), Y(COVER.top + 0.3)];
+  // the light string, draped in front of the crowns: hung from points just under the tree line, sagging between them
+  const hangs = []; for (let u = -H + 0.25; u <= H - 0.25 + 1e-6; u += (2 * H - 0.5) / 5) hangs.push([u, Math.min(top(u), 0.12) - 0.1]);
+  const drape = (t) => { // t 0..1 along the string
+    const f = t * (hangs.length - 1), i = Math.min(hangs.length - 2, Math.floor(f)), k = f - i, [a, b] = [hangs[i], hangs[i + 1]];
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - 0.11 * 4 * k * (1 - k)];
+  };
+  const decor = new Set(cv.decor);
+  const tex = printTexture(box, (g) => {
+    g.fillStyle = body; g.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+    // printed crown shading, as on the estate tree line: a darker underside and a lighter sunlit edge
+    for (const cr of crowns) {
+      const cy = cr.spire ? cr.hc - cr.rc * 1.2 : cr.hc - cr.rc;
+      g.fillStyle = dark; g.beginPath(); g.ellipse(X(cr.u + cr.rc * 0.15), Y(cy - cr.rc * 0.45), R(cr.rc * 0.95), R(cr.rc * 0.6), 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,245,210,0.09)'; g.beginPath(); g.ellipse(X(cr.u - cr.rc * 0.3), Y(cy + cr.rc * 0.35), R(cr.rc * 0.5), R(cr.rc * 0.35), 0, 0, 7); g.fill();
+    }
+    if (cv.style === 'hill') { g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(box[0], Y(by), box[2] - box[0], Y(0.4 * (0 - by))); }
+    // snow resting on the crowns: a cap on each top, thinner toward the sides
+    if (decor.has('snow')) {
+      g.fillStyle = snow;
+      for (let i = 0; i < edge.length - 1; i++) {
+        const [u, v] = edge[i], [u2, v2] = edge[i + 1], slope = Math.abs(v2 - v) / 0.02;
+        if (v < by + 0.1) continue;
+        const th = 0.075 * Math.max(0, 1 - slope * 0.9);
+        if (th < 0.012) continue;
+        g.beginPath(); g.moveTo(X(u), Y(v + 0.004)); g.lineTo(X(u2), Y(v2 + 0.004)); g.lineTo(X(u2), Y(v2 - th)); g.lineTo(X(u), Y(v - th)); g.closePath(); g.fill();
+      }
+      g.globalAlpha = 0.75;
+      for (let i = 0; i < 14; i++) { const u = -H + 0.2 + (2 * H - 0.4) * hash(i, 21); g.beginPath(); g.arc(X(u), Y(by + 0.1 + (top(u) - by - 0.2) * hash(i, 23)), R(0.016), 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+    }
+    if (cv.lights > 0) {
+      g.strokeStyle = pal.wire || '#3B342E'; g.lineWidth = R(0.014); g.lineCap = 'round'; g.beginPath();
+      for (let i = 0; i <= 120; i++) { const [u, v] = drape(i / 120); i ? g.lineTo(X(u), Y(v)) : g.moveTo(X(u), Y(v)); }
+      g.stroke();
+    }
+  }, 1400, 1024);
+  const mat = paperMaterial('#fff', { map: tex, noCache: true });
+  const mesh = card(polyShape(outline), { material: mat, edgeColor: body, depth: 0.003, uvBox: box, curveSegments: 1 });
+  const group = new THREE.Group(); group.add(mesh);
+  // warm bulbs on the drape, lit at night
+  const bulbMat = new THREE.MeshStandardMaterial({ color: bulbCol, emissive: new THREE.Color(glowCol), emissiveIntensity: 0, roughness: 0.4 });
+  const geo = new THREE.SphereGeometry(Math.max(0.0045, R(0.04)), 10, 8), glows = [];
+  for (let i = 0; i < cv.lights; i++) {
+    const [u, v] = drape(cv.lights > 1 ? (i + 0.5) / cv.lights : 0.5);
+    const b = new THREE.Mesh(geo, bulbMat); b.castShadow = false; b.userData.noAO = true;
+    b.position.set(X(u), Y(v - 0.03), 0.004); group.add(b);
+    const gl = glowSprite(glowCol, R(0.3)); gl.position.copy(b.position); gl.position.z += 0.004; group.add(gl); glows.push(gl);
+  }
+  // option night (a palette key or hex, off): the band's paper tints toward it as night comes on, so it goes the way
+  // of the scene's own far paper (a navy hill on a night bay) instead of keeping its day colour under the moon
+  const nightCol = P(c.night, null), tint = nightCol ? new THREE.Color(nightCol) : null, b0 = new THREE.Color(body);
+  if (tint) tint.setRGB(tint.r / Math.max(b0.r, 1e-3), tint.g / Math.max(b0.g, 1e-3), tint.b / Math.max(b0.b, 1e-3));
+  return { group, mesh, lamp(k) {
+    bulbMat.emissiveIntensity = 1.9 * k; for (const gl of glows) gl.material.opacity = 0.65 * k;
+    if (tint) mat.color.setRGB(1 + (tint.r - 1) * k, 1 + (tint.g - 1) * k, 1 + (tint.b - 1) * k);
+  } };
+}
 function dialDeclare(s, book) {
   const { theta, gamma } = vAngles(s, book);
   const [cx, cy] = s.center || [-0.55, 0.15], r = s.r ?? 0.14;
-  const left = cx < 0;
-  return { on: s.on, vlayers: [{ name: 'dial', x0: s.x0, theta, gamma, reach: left ? [-cx + r, 0.01] : [0.01, cx + r], height: left ? [cy + r, 0.01] : [0.01, cy + r] }] };
+  const left = cx < 0, cv = coverSpec(s);
+  // a cover reaches further out along the layer on the dial's outer side; it stays below the dial's top
+  const out = Math.abs(cx) + r * (cv ? Math.max(1, cv.half) : 1), top = cy + r;
+  return { on: s.on, vlayers: [{ name: 'dial', x0: s.x0, theta, gamma, reach: left ? [out, 0.01] : [0.01, out], height: left ? [top, 0.01] : [0.01, top] }] };
 }
 export function skyDial(ctx, s) {
   const pal = ctx.palette, host = ctx.pieces[s.on];
@@ -651,6 +756,9 @@ export function skyDial(ctx, s) {
   proxy.userData.hitProxy = true;
   const proxyHolder = new THREE.Group(); proxyHolder.position.set(0, r * 0.45, (s.behind ?? 0.0125) + 0.012); proxyHolder.add(proxy); holder.add(proxyHolder);
   const dialObj = new THREE.Group(); dialObj.add(holder);
+  // the cover card (opt-in): glued on the host layer's face in front of the dial, so it folds flat with it
+  const cv = coverSpec(s), cover = cv ? dialCover(pal, cv, r, cx < 0 ? 1 : -1, (cv.base - cy) / r) : null;
+  if (cover) { cover.group.position.set(cx, cy, cv.z); dialObj.add(cover.group); ctx.lamp(cover.lamp); }
   let phi = 0, held = false, last = 0, nudge = -1, hover = 0, hoverT = 0, lamps = 0, peekDir = 1;
   const set = (a) => { phi = Math.max(0, Math.min(Math.PI, a)); spin.rotation.z = -phi; };
   // the hint, after every page turn: the dial turns about a quarter of the way toward the other half, the page's light
@@ -688,7 +796,7 @@ export function skyDial(ctx, s) {
       return busy ? 'fast' : false;
     },
     drag: {
-      targets: [disc, proxy], obj: holder, axis: 2, local: true,
+      targets: cover ? [disc, proxy, cover.mesh] : [disc, proxy], obj: holder, axis: 2, local: true,
       hover(on) { hoverT = on ? 1 : 0; },
       begin(p) { held = true; nudge = -1; ctx.sky?.peek?.(0); last = Math.atan2(p.y, p.x); },
       move(p) {

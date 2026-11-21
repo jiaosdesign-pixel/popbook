@@ -38,11 +38,26 @@ function plan(s) {
   const lo = Math.min(a, b), hi = Math.max(a, b), sc = s.car?.scale ?? 1;
   const carL = 0.36 * sc, carH = 0.2 * sc; // with the trunk out the back and the tree on the roof
   const sign = { x: s.sign?.x ?? -0.3, h: s.sign?.h ?? 0.13 };
-  const lotReach = [Math.abs(Math.min(span[0], span[1])) + 0.03, 0.03];
-  const lotHeight = [poleH + 0.02, 0.012];
+  const litTree = s.litTree === false ? null : { x: s.litTree?.x ?? 0.86, h: s.litTree?.h ?? 0.21 };
+  const lotReach = [Math.abs(Math.min(span[0], span[1])) + 0.03, litTree ? litTree.x + litTree.h * 0.4 + 0.02 : 0.03];
+  const lotHeight = [poleH + 0.02, litTree ? litTree.h + 0.03 : 0.012];
+  const y = s.yard || {};
+  const yard = y === false ? null : {
+    x0: y.x0 ?? (s.x0 + 0.22),
+    shed: { x: y.shed?.x ?? -0.84, w: y.shed?.w ?? 0.16, h: y.shed?.h ?? 0.1, peak: y.shed?.peak ?? 0.155 },
+    netted: y.netted || [{ x: -0.71, h: 0.13 }, { x: -0.665, h: 0.115 }, { x: -0.62, h: 0.135 }, { x: -0.575, h: 0.12 }, { x: -0.53, h: 0.125 }],
+    board: { x: y.board?.x ?? -0.465 },
+    lamp: { x: y.lamp?.x ?? -0.05, h: y.lamp?.h ?? 0.25 },
+    fence: y.fence || [[0.14, 0.6], [0.78, 0.97]], fenceH: y.fenceH ?? 0.055,
+    mailbox: { x: y.mailbox?.x ?? 0.63 },
+  };
+  if (yard) {
+    yard.reach = [Math.abs(yard.shed.x) + yard.shed.w / 2 + 0.03, Math.max(...yard.fence.flat()) + 0.01];
+    yard.height = [Math.max(yard.shed.peak + 0.02, yard.lamp.h + 0.03), Math.max(yard.fenceH + 0.012, 0.11)];
+  }
   const roadReach = [Math.max(0.12, Math.abs(sign.x) + 0.08, 0.74), hi + 0.02];
   const roadHeight = [Math.max(0.022, sign.h + 0.02), carH + 0.035];
-  return { lotX0, span, poleH, lo, hi, sc, carL, carH, sign, lotReach, lotHeight, roadReach, roadHeight, strip: s.strip ?? 0.02 };
+  return { lotX0, span, poleH, lo, hi, sc, carL, carH, sign, litTree, yard, lotReach, lotHeight, roadReach, roadHeight, strip: s.strip ?? 0.02 };
 }
 function treeLotDeclare(s, book) {
   const { theta, gamma } = vAngles(s, book), p = plan(s), sn = Math.sin(theta);
@@ -50,6 +65,7 @@ function treeLotDeclare(s, book) {
     vlayers: [
       { name: 'tree lot', x0: p.lotX0, theta, gamma, reach: p.lotReach, height: p.lotHeight },
       { name: 'street', x0: s.x0, theta, gamma, reach: p.roadReach, height: p.roadHeight },
+      ...(p.yard ? [{ name: 'lot yard', x0: p.yard.x0, theta, gamma, reach: p.yard.reach, height: p.yard.height }] : []),
     ],
     slots: [{ page: 'near', u0: p.lo * sn, u1: p.hi * sn, x0: -0.75, x1: 0.75 }],
   };
@@ -307,6 +323,97 @@ function santaHat(pal, fig) {
   return pom;
 }
 
+// ---------------------------------------------------------------- small lights: little bulbs on a run, each with a glow at night
+function miniLights(pts, cols, o = {}) {
+  const g = new THREE.Group(), mats = new Map(), sprites = [];
+  pts.forEach(([x, y], i) => {
+    const col = cols[i % cols.length];
+    if (!mats.has(col)) { const m = paperMaterial(col, { noCache: true }); m.emissive = new THREE.Color(col).lerp(new THREE.Color('#fff4dc'), 0.4); mats.set(col, m); }
+    const b = card(ellipse(x, y, o.r ?? 0.0032, (o.r ?? 0.0032) * 1.2), { material: mats.get(col), edgeColor: col, depth: 0.003, curveSegments: 6, castShadow: false }); b.position.z = o.z ?? 0; g.add(b);
+    const gs = glowSprite(col, o.glow ?? 0.03); gs.position.set(x, y, (o.z ?? 0) + 0.004); g.add(gs); sprites.push(gs);
+  });
+  return { group: g, mats: [...mats.values()], sprites };
+}
+// a sagging run of points between two ends
+function strand(xa, ya, xb, yb, n, sag = 0) { const pts = []; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; pts.push([xa + (xb - xa) * t, ya + (yb - ya) * t - sag * 4 * t * (1 - t)]); } return pts; }
+
+function makeShed(pal, C, o) {
+  const cx = o.x, hw = o.w / 2, H = o.h, P = o.peak, g = new THREE.Group();
+  const wall = pal.shed || '#A8453A', trim = pal.shedTrim || '#F3ECDD';
+  const win = [cx - hw + 0.018, 0.04, cx - hw + 0.062, 0.078], door = [cx + 0.01, 0, cx + hw - 0.016, 0.082];
+  const box = [cx - hw, 0, cx + hw, P];
+  const draw = (lit) => (q) => {
+    if (lit) { q.fillStyle = '#000'; q.fillRect(box[0], 0, box[2] - box[0], P); }
+    else {
+      q.fillStyle = wall; q.fillRect(box[0], 0, box[2] - box[0], P);
+      q.strokeStyle = 'rgba(40,10,8,0.28)'; q.lineWidth = 0.0015; for (let x = box[0] + 0.012; x < box[2]; x += 0.012) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, P); q.stroke(); }
+      q.fillStyle = trim; q.fillRect(box[0], 0, 0.006, H); q.fillRect(box[2] - 0.006, 0, 0.006, H); q.fillRect(box[0], H - 0.006, box[2] - box[0], 0.006);
+      q.fillRect(win[0] - 0.004, win[1] - 0.004, win[2] - win[0] + 0.008, win[3] - win[1] + 0.008);
+      q.fillStyle = pal.door || '#8A5634'; q.fillRect(door[0], door[1], door[2] - door[0], door[3] - door[1]);
+      q.strokeStyle = trim; q.lineWidth = 0.002; q.strokeRect(door[0] + 0.004, 0.008, door[2] - door[0] - 0.008, 0.066);
+      q.beginPath(); q.moveTo(door[0] + 0.004, 0.008); q.lineTo(door[2] - 0.004, 0.074); q.stroke();
+      q.strokeStyle = pal.wreath || '#3E6A4D'; q.lineWidth = 0.004; q.beginPath(); q.arc((door[0] + door[2]) / 2, 0.064, 0.007, 0, 7); q.stroke();
+      q.fillStyle = pal.wreathBerry || '#C8392F'; q.beginPath(); q.arc((door[0] + door[2]) / 2, 0.057, 0.0025, 0, 7); q.fill();
+      // a little round vent in the gable
+      q.fillStyle = trim; q.beginPath(); q.arc(cx, H + (P - H) * 0.4, 0.008, 0, 7); q.fill();
+    }
+    // the window: dark glass by day with a warm hint, lit at night
+    q.fillStyle = lit ? '#ffcf8a' : (pal.glass || '#2E3B48'); q.fillRect(win[0], win[1], win[2] - win[0], win[3] - win[1]);
+    if (!lit) { q.fillStyle = 'rgba(255,214,150,0.25)'; q.fillRect(win[0], win[1], win[2] - win[0], (win[3] - win[1]) * 0.5); }
+    q.fillStyle = lit ? '#000' : trim; q.fillRect((win[0] + win[2]) / 2 - 0.001, win[1], 0.002, win[3] - win[1]); q.fillRect(win[0], (win[1] + win[3]) / 2 - 0.001, win[2] - win[0], 0.002);
+  };
+  const mat = paperMaterial('#fff', { map: printTexture(box, draw(false), 2400, 1024), emissiveMap: printTexture(box, draw(true), 900, 512), emissive: '#ffc98a' });
+  g.add(card(polyShape([[cx - hw, 0], [cx + hw, 0], [cx + hw, H], [cx, P], [cx - hw, H]]), { material: mat, edgeColor: wall, depth: 0.005, uvBox: box, curveSegments: 1 }));
+  const roof = card(polyShape([[cx - hw - 0.016, H - 0.013], [cx, P - 0.001], [cx + hw + 0.016, H - 0.013], [cx + hw + 0.016, H - 0.002], [cx, P + 0.011], [cx - hw - 0.016, H - 0.002]]), { color: pal.shedRoof || '#4E5A60', depth: 0.005, curveSegments: 1 });
+  roof.position.z = 0.004; g.add(roof);
+  // lights along the eaves and a lantern by the door
+  const eave = [...strand(cx - hw - 0.012, H - 0.016, cx, P - 0.004, 7), ...strand(cx, P - 0.004, cx + hw + 0.012, H - 0.016, 7)];
+  const ml = miniLights(eave, pal.garland || ['#E2503E', '#F2C14E', '#4E8F5A', '#5C86C8', '#F4EBD8'], { z: 0.008, glow: 0.032 }); g.add(ml.group);
+  const lx = door[2] + 0.009;
+  const lant = card(roundRectShape(lx - 0.005, 0.072, lx + 0.005, 0.088, 0.002), { color: pal.lampGlass || '#F6E7BE', depth: 0.004, curveSegments: 3 }); lant.position.z = 0.005; g.add(lant);
+  const lglow = glowSprite('#FFD9A0', 0.09); lglow.position.set(lx, 0.08, 0.012); g.add(lglow);
+  return { group: g, mat, lights: ml, glows: [lglow] };
+}
+function roundRectShape(x0, y0, x1, y1, r) { const sh = new THREE.Shape(); sh.moveTo(x0 + r, y0); sh.lineTo(x1 - r, y0); sh.quadraticCurveTo(x1, y0, x1, y0 + r); sh.lineTo(x1, y1 - r); sh.quadraticCurveTo(x1, y1, x1 - r, y1); sh.lineTo(x0 + r, y1); sh.quadraticCurveTo(x0, y1, x0, y1 - r); sh.lineTo(x0, y0 + r); sh.quadraticCurveTo(x0, y0, x0 + r, y0); return sh; }
+
+function makePriceBoard(pal, C, x) {
+  const g = new THREE.Group(), bw = 0.058, bh = 0.05, y0 = 0.018;
+  for (const dx of [-0.022, 0.022]) { const leg = card(polyShape([[x + dx - 0.003, 0], [x + dx + 0.003, 0], [x + dx * 0.6 + 0.002, y0 + bh + 0.006], [x + dx * 0.6 - 0.004, y0 + bh + 0.006]]), { color: C.wood, edgeColor: C.woodDark, depth: 0.004, curveSegments: 1 }); g.add(leg); }
+  const box = [x - bw / 2, y0, x + bw / 2, y0 + bh];
+  const tex = printTexture(box, (q) => {
+    q.fillStyle = C.wood; q.fillRect(box[0], box[1], bw, bh);
+    q.fillStyle = pal.chalkboard || '#2F3B35'; q.fillRect(box[0] + 0.004, box[1] + 0.004, bw - 0.008, bh - 0.008);
+    q.save(); q.scale(1, -1); q.fillStyle = '#F4EFE2'; q.textAlign = 'center'; q.textBaseline = 'middle';
+    q.font = `italic 600 0.0085px Georgia, serif`;
+    const lines = ['$45', '$60', '$85'];
+    lines.forEach((t, i) => q.fillText(t, x + 0.006, -(y0 + bh - 0.012 - i * 0.0125)));
+    q.restore();
+    q.fillStyle = C.fir; for (let i = 0; i < 3; i++) { const yy = y0 + bh - 0.016 - i * 0.0125, xx = x - 0.016, sz = 0.003 + i * 0.0012; q.beginPath(); q.moveTo(xx - sz, yy); q.lineTo(xx, yy + sz * 2.2); q.lineTo(xx + sz, yy); q.fill(); }
+  }, 3000, 512);
+  const b = card(rect(box[0], box[1], box[2], box[3]), { material: paperMaterial('#fff', { map: tex }), edgeColor: C.wood, depth: 0.004, uvBox: box, curveSegments: 1 }); b.position.z = 0.004; g.add(b);
+  return g;
+}
+function makePicketFence(pal, a, b, h) {
+  const col = pal.fence || '#F4F1E8', pts = [], pw = 0.011, gap = 0.006;
+  for (let x = a; x + pw <= b + 1e-6; x += pw + gap) pts.push(x);
+  const g = new THREE.Group();
+  const shapes = pts.map((x) => polyShape([[x, 0], [x + pw, 0], [x + pw, h - 0.006], [x + pw / 2, h], [x, h - 0.006]]));
+  for (const sh of shapes) g.add(card(sh, { color: col, edgeColor: col, depth: 0.003, curveSegments: 1 }));
+  for (const y of [0.014, h - 0.018]) { const rail = card(rect(a - 0.002, y, b + 0.002, y + 0.007), { color: col, depth: 0.003, curveSegments: 1 }); rail.position.z = -0.003; g.add(rail); }
+  mergeStatic(g);
+  return g;
+}
+function makeMiniMailbox(pal, C, x) {
+  const g = new THREE.Group();
+  g.add(card(rect(x - 0.004, 0, x + 0.004, 0.065), { color: C.wood, edgeColor: C.woodDark, depth: 0.006, curveSegments: 1 }));
+  const sh = new THREE.Shape(); sh.moveTo(x - 0.022, 0.062); sh.lineTo(x + 0.022, 0.062); sh.lineTo(x + 0.022, 0.08); sh.absarc(x, 0.08, 0.022, 0, Math.PI, false); sh.closePath();
+  const box = card(sh, { color: pal.mailbox || '#BCC3C9', depth: 0.02, curveSegments: 12 }); box.position.z = 0.004; g.add(box);
+  const flag = card(polyShape([[x + 0.022, 0.07], [x + 0.025, 0.07], [x + 0.025, 0.098], [x + 0.038, 0.098], [x + 0.038, 0.088], [x + 0.025, 0.088], [x + 0.022, 0.088]]), { color: pal.flag || '#C8392F', depth: 0.003, curveSegments: 1 }); flag.position.z = 0.012; g.add(flag);
+  const bow = card(ellipse(x, 0.05, 0.008, 0.005), { color: pal.flag || '#C8392F', depth: 0.003, curveSegments: 8 }); bow.position.z = 0.005; g.add(bow);
+  mergeStatic(g);
+  return g;
+}
+
 // ---------------------------------------------------------------- the piece
 export function treeLot(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), p = plan(s);
@@ -369,8 +476,25 @@ export function treeLot(ctx, s) {
       lotH.left.add(b); garland.push({ g: b, gs, ph: r() * 6.28, sp: 1.3 + r() * 0.6, amp: 0.1 + r() * 0.08 });
     }
   }
-  // the lot layer's right half: a low lawn tie (a V-fold needs paper on both pages)
-  const tieR = card(polyShape([[0, 0], [0.002, 0], [0.002, 0.004], [0, 0.006]]), { color: C.lawn, depth: 0.002, curveSegments: 1 }); tieR.castShadow = false; lotH.right.add(tieR);
+  // a run of small warm lights along the rack's top rail
+  const minis = [];
+  const rackLights = miniLights(strand(rackA + 0.006, 0.133, rackB - 0.006, 0.133, 26, 0.004), pal.rackLights || ['#FFE3A8', '#FFD08A'], { z: 0.02, glow: 0.03, r: 0.0028 });
+  lotH.left.add(rackLights.group); minis.push(rackLights);
+  // the lot layer's right half: a lit tree in the neighbour's yard (or a low tie: a V-fold needs paper on both pages)
+  const litGlows = [];
+  if (p.litTree) {
+    const T = p.litTree, lt = makeFir({ h: T.h, w: T.h * 0.36, seed: 91, color: C.firAlt }, C); lt.position.x = T.x; mergeStatic(lt); lotH.right.add(lt);
+    const tr2 = rng(93), pts = [];
+    for (let i = 0; i < 22; i++) { const y = 0.03 + (T.h - 0.05) * (i + tr2() * 0.7) / 22, w = T.h * 0.36 * (1 - (y - 0.016) / (T.h - 0.016)) * 0.8; pts.push([T.x + (tr2() * 2 - 1) * w, y]); }
+    const ml = miniLights(pts, pal.garland || ['#E2503E', '#F2C14E', '#5C86C8', '#F4EBD8'], { z: 0.004, glow: 0.034, r: 0.0034 }); lotH.right.add(ml.group); minis.push(ml);
+    const star = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.006 : 0.014; (i ? star.lineTo.bind(star) : star.moveTo.bind(star))(T.x + Math.cos(a) * rr, T.h + 0.004 + Math.sin(a) * rr); }
+    const starMat = paperMaterial(pal.fairy || '#F6D27A', { noCache: true }); starMat.emissive = new THREE.Color('#FFE6A0');
+    const sm = card(star, { material: starMat, depth: 0.004, curveSegments: 1 }); sm.position.z = 0.003; lotH.right.add(sm);
+    const sg = glowSprite('#FFE6A0', 0.07); sg.position.set(T.x, T.h + 0.004, 0.008); lotH.right.add(sg); litGlows.push(sg);
+    minis.push({ mats: [starMat], sprites: [] });
+  } else {
+    const tieR = card(polyShape([[0, 0], [0.002, 0], [0.002, 0.004], [0, 0.006]]), { color: C.lawn, depth: 0.002, curveSegments: 1 }); tieR.castShadow = false; lotH.right.add(tieR);
+  }
   // a warm pool on the lot ground at night (light, not paper)
   const poolMat = new THREE.MeshBasicMaterial({ map: glowTexture(), color: new THREE.Color(pal.lamp || '#FFD08A'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.85), poolMat); pool.rotation.x = -Math.PI / 2; pool.renderOrder = 2;
@@ -420,6 +544,43 @@ export function treeLot(ctx, s) {
   slit.position.set((p.lo + p.hi) / 2, 0.012, 0.0026); slit.renderOrder = 2;
   roadH.right.add(slit, slide);
 
+  // ======== the yard layer between the lot and the street: the shed, netted firs for sale, a price board, a lot lamp;
+  //          on the home side a picket fence with lights, broken for the driveway, and a mailbox by it
+  const yardH = { left: new THREE.Group(), right: new THREE.Group() };
+  const yardFrames = p.yard ? layerFrames(p.yard.x0, theta, gamma) : null;
+  let shed = null, lampGlow = null, lampMat = null;
+  if (p.yard) {
+    const Y = p.yard;
+    shed = makeShed(pal, C, Y.shed); yardH.left.add(shed.group); minis.push(shed.lights);
+    Y.netted.forEach((n, i) => { const f = makeFir({ h: n.h, w: n.h * 0.2, seed: 70 + i, net: true, color: i % 2 ? C.firAlt : C.fir }, C); f.position.set(n.x, 0, 0.004 + (i % 2) * 0.003); f.rotation.z = (i % 2 ? -1 : 1) * 0.06; yardH.left.add(f); });
+    const pb = makePriceBoard(pal, C, Y.board.x); pb.position.z = 0.01; yardH.left.add(pb);
+    // the lot lamp: a post with a lantern head over the lot's gate
+    const LX = Y.lamp.x, LH = Y.lamp.h;
+    yardH.left.add(card(polyShape([[LX - 0.005, 0], [LX + 0.005, 0], [LX + 0.004, LH], [LX - 0.004, LH]]), { color: pal.lampPost || '#2E2B27', depth: 0.006, curveSegments: 1 }));
+    // the arm reaches back over the lot (toward -x)
+    yardH.left.add(card(polyShape([[LX - 0.03, LH - 0.006], [LX + 0.004, LH - 0.006], [LX + 0.004, LH], [LX - 0.03, LH]]), { color: pal.lampPost || '#2E2B27', depth: 0.005, curveSegments: 1 }));
+    lampMat = paperMaterial(pal.lampGlass || '#F6E7BE', { noCache: true }); lampMat.emissive = new THREE.Color('#FFD9A0');
+    const head = card(polyShape([[LX - 0.034, LH - 0.03], [LX - 0.018, LH - 0.03], [LX - 0.014, LH - 0.008], [LX - 0.038, LH - 0.008]]), { material: lampMat, edgeColor: '#2E2B27', depth: 0.008, curveSegments: 1 }); head.position.z = 0.002; yardH.left.add(head);
+    lampGlow = glowSprite('#FFD9A0', 0.12); lampGlow.position.set(LX - 0.026, LH - 0.02, 0.012); yardH.left.add(lampGlow);
+    // the home side: a picket fence with a run of lights along its top, and a mailbox by the driveway
+    for (const [a, b] of Y.fence) {
+      yardH.right.add(makePicketFence(pal, a, b, Y.fenceH));
+      const ml = miniLights(strand(a + 0.004, Y.fenceH - 0.004, b - 0.004, Y.fenceH - 0.004, Math.max(3, Math.round((b - a) / 0.024)), 0.006), pal.garland || ['#E2503E', '#F2C14E', '#4E8F5A', '#5C86C8', '#F4EBD8'], { z: 0.004, glow: 0.03 });
+      yardH.right.add(ml.group); minis.push(ml);
+    }
+    const mb = makeMiniMailbox(pal, C, Y.mailbox.x); mb.position.z = 0.006; yardH.right.add(mb);
+    for (const h of [yardH.left, yardH.right]) mergeStatic(h);
+    parts.push(halfPart(yardH.left, yardFrames, 'left'), halfPart(yardH.right, yardFrames, 'right'));
+    for (const [side, a, b] of [['left', -Y.reach[0], 0], ['right', 0, Y.reach[1]]]) {
+      const g = new THREE.Group(); const st = aoStrip(a, b, 0.04, 0.18); st.position.z = -0.006; g.add(st);
+      parts.push(halfPart(g, yardFrames, side, { ao: true }));
+    }
+    // a pool under the lot lamp
+    const lp = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.34), poolMat); lp.rotation.x = -Math.PI / 2; lp.renderOrder = 2;
+    lp.position.set(Y.x0 + Math.abs(LX - 0.026) * Math.cos(theta) - 0.05, 0.0016, -Math.abs(LX - 0.026) * Math.sin(theta) - 0.04);
+    parts.push({ obj: new THREE.Group().add(lp), noFit: true, frame: (sp, m) => sp.pageFrame('far', m) });
+  }
+
   // merge what never moves; keep the movers whole
   const movers = new Set([...firs.map((f) => f.g), fig.group, figBlob, ...garland.map((b) => b.g), signPivot, slide, slit, signAO]);
   for (const h of [lotH.left, lotH.right, roadH.left, roadH.right]) mergeStatic(h, (o) => movers.has(o));
@@ -429,13 +590,15 @@ export function treeLot(ctx, s) {
     parts.push(halfPart(g, frames, side, { ao: true }));
   }
 
-  // ---- the pull-tab: drive the car home (no spring-back: it stays where it is left)
-  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', springBack: false, color: s.tab?.color || pal.car || '#C23B30' });
+  // ---- the pull-tab: drive the car home. The tab springs back; the car waits at home a few seconds, then drives back to
+  //      the lot by itself, so every pull plays again
+  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', backTime: s.tab?.backTime ?? 0.6, color: s.tab?.color || pal.car || '#C23B30' });
   parts.push(tab.part);
 
   // ---- state
   const startX = p.lo + 0.17 * p.sc, endX = p.hi - 0.19 * p.sc, run = endX - startX;
-  const st = { x: startX, v: 0, dist: 0, ang: 0, angV: 0, bounce: 0, hop: 9, honk: 9, lamps: 0, sign: 0, signV: 0, wave: 0 };
+  const st = { x: startX, v: 0, dist: 0, ang: 0, angV: 0, bounce: 0, hop: 9, honk: 9, lamps: 0, sign: 0, signV: 0, wave: 0, auto: 0, holdUntil: -1 };
+  const HOLD_HOME = s.car?.hold ?? 3.5, HOLD_PART = 1.2, BACK = s.car?.backSpeed ?? 0.3;
   const apply = () => { slide.position.x = st.x; };
   apply();
   const light = () => {
@@ -445,7 +608,12 @@ export function treeLot(ctx, s) {
     for (const [i, g] of car.fairy.entries()) g.material.opacity = L * (0.55 + 0.3 * Math.sin(st.tw * 2.1 + i * 1.9));
     for (const m of glowMats) m.emissiveIntensity = 0.9 * L;
     for (const [i, b] of garland.entries()) b.gs.material.opacity = L * (0.75 + 0.2 * Math.sin(st.tw * 1.4 + i * 2.3));
-    poolMat.opacity = 0.4 * L;
+    poolMat.opacity = 0.45 * L;
+    let i = 0;
+    for (const ml of minis) { for (const m of ml.mats) m.emissiveIntensity = 1.1 * L; for (const sp of ml.sprites) { sp.material.opacity = L * (0.6 + 0.3 * Math.sin(st.tw * 1.9 + i * 2.1)); i++; } }
+    for (const g of litGlows) g.material.opacity = 0.9 * L;
+    if (shed) { shed.mat.emissiveIntensity = 1.5 * L; for (const g of shed.glows) g.material.opacity = 0.9 * L; }
+    if (lampMat) { lampMat.emissiveIntensity = 1.3 * L; lampGlow.material.opacity = 0.95 * L; }
   };
   st.tw = 0;
   ctx.lamp((k) => { st.lamps = k; light(); });
@@ -479,13 +647,17 @@ export function treeLot(ctx, s) {
       { targets: firTargets, run: rustle, hover() {} },
       { targets: figTargets, run: wave, hover(on) { fig.group.position.z = 0.034 + (on ? 0.003 : 0); } },
     ],
-    actions: { honk, swing, rustle, wave, drive(k = 1) { tab.set(k); } },
+    actions: { honk, swing, rustle, wave, drive(k = 1) { st.auto = Math.max(st.auto, k); st.holdUntil = tNow + (k > 0.9 ? HOLD_HOME : HOLD_PART); tab.set(k); } },
     tick(t, dt, loops) {
       tNow = t; st.tw = t;
       const h = Math.min(dt, 0.05);
       const busyTab = tab.tick(h);
-      // the car follows the tab along the slit
-      const want = startX + tab.k * run, x0 = st.x;
+      // the car follows the tab out; after the tab springs back it holds, then drives back to the lot on its own
+      const k = tab.k;
+      if (tab.pulling) { st.auto = Math.max(st.auto, k); st.holdUntil = t + (st.auto > 0.9 ? HOLD_HOME : HOLD_PART); }
+      else if (st.auto > 0 && t > st.holdUntil) st.auto = Math.max(0, st.auto - h * BACK);
+      const pos = Math.max(st.auto, tab.pulling ? k : 0.4 * k);
+      const want = startX + pos * run, x0 = st.x;
       st.x += (want - st.x) * Math.min(1, h * 9);
       const v = h > 0 ? (st.x - x0) / h : 0, acc = h > 0 ? (v - st.v) / h : 0; st.v = v;
       st.dist += st.x - x0;
@@ -542,9 +714,9 @@ export function treeLot(ctx, s) {
       fig.fore.rotation.z = -0.08 + env * 0.32 * Math.sin((st.wave > 0 ? st.wave : cyc) * 6.5);
       pom.rotation.z = loops ? 0.15 * Math.sin(t * 2.4) : 0;
       apply(); light();
-      return busyTab || loops || st.hop < 0.7 || needlesOn() || Math.abs(st.signV) > 1e-3 ? 'fast' : (st.lamps > 0.02 ? 'draw' : false);
+      return busyTab || loops || st.auto > 0 || Math.abs(st.x - startX) > 1e-4 || st.hop < 0.7 || needlesOn() || Math.abs(st.signV) > 1e-3 ? 'fast' : (st.lamps > 0.02 ? 'draw' : false);
     },
-    mount: { layers: [{ x0: p.lotX0, frames: lotFrames }, { x0: s.x0, frames: roadFrames }], frames: lotFrames, x0: p.lotX0, theta, gamma },
+    mount: { layers: [{ x0: p.lotX0, frames: lotFrames }, ...(p.yard ? [{ x0: p.yard.x0, frames: yardFrames }] : []), { x0: s.x0, frames: roadFrames }], frames: lotFrames, x0: p.lotX0, theta, gamma },
   };
 }
 

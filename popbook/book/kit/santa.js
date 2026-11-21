@@ -128,6 +128,35 @@ function makeLegs(C) {
   return { group: g, legs };
 }
 
+
+// ---------------------------------------------------------------- a reindeer, side view, hooves at the origin, facing d (1 = +x)
+// o: { size (shoulder height), d, mat(color) -> material opts, body, belly, antler, hoof, nose, graze }
+function makeReindeer(o) {
+  const k = o.size, d = o.d ?? 1, X = (x) => x * k * d, Y = (y) => y * k;
+  const M = (c) => o.mat(c);
+  const g = new THREE.Group(), glow = [], headGlow = [];
+  const add = (parent, shape, c, z, depth = 0.003) => { const m = card(shape, { ...M(c), depth, curveSegments: 10 }); m.position.z = z; parent.add(m); return m; };
+  for (const [lx, z] of [[-0.3, -0.003], [0.16, -0.003], [-0.22, 0.001], [0.24, 0.001]]) {
+    add(g, capsule(X(lx), Y(0.62), X(lx + 0.01), Y(0.04), 0.075 * k), lx > 0 ? o.body : o.belly, z);
+    add(g, ellipse(X(lx + 0.012), Y(0.03), 0.045 * k, 0.03 * k), o.hoof, z + 0.001);
+    glow.push([X(lx + 0.005), Y(0.3)]);
+  }
+  add(g, ellipse(0, Y(0.64), 0.37 * k, 0.17 * k), o.body, 0.002, 0.005);
+  add(g, ellipse(X(-0.02), Y(0.56), 0.27 * k, 0.07 * k), o.belly, 0.0048, 0.001);
+  add(g, ellipse(X(-0.37), Y(0.72), 0.06 * k, 0.04 * k, 0.5 * d), o.belly, 0.004, 0.002);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; glow.push([Math.cos(a) * 0.37 * k, Y(0.64) + Math.sin(a) * 0.17 * k]); }
+  const head = new THREE.Group(); head.position.set(X(0.26), Y(0.72), 0.004); g.add(head);
+  const hx = (x) => X(x) - X(0.26), hy = (y) => Y(y) - Y(0.72);
+  add(head, capsule(hx(0.26), hy(0.72), hx(0.42), hy(0.98), 0.15 * k), o.body, 0);
+  add(head, ellipse(hx(0.5), hy(1.01), 0.13 * k, 0.075 * k, -0.35 * d), o.body, 0.0015);
+  add(head, ellipse(hx(0.37), hy(1.08), 0.05 * k, 0.022 * k, 0.6 * d), o.belly, 0.0025, 0.0015);
+  const noseM = add(head, ellipse(hx(0.61), hy(0.97), 0.035 * k, 0.035 * k), o.nose || o.hoof, 0.003, 0.0015);
+  const ant = [[0.42, 1.06, 0.36, 1.36], [0.38, 1.22, 0.24, 1.33], [0.37, 1.3, 0.47, 1.42], [0.47, 1.06, 0.5, 1.34], [0.49, 1.22, 0.6, 1.3]];
+  for (const [a, b, c, e] of ant) { add(head, capsule(hx(a), hy(b), hx(c), hy(e), 0.035 * k), o.antler, -0.001, 0.002); headGlow.push([hx(c), hy(e)], [hx((a + c) / 2), hy((b + e) / 2)]); }
+  headGlow.push([hx(0.34), hy(0.85)], [hx(0.5), hy(1.01)], [hx(0.6), hy(0.97)]);
+  return { group: g, head, nose: noseM, glow, headGlow, graze: o.graze };
+}
+
 // ---------------------------------------------------------------- the piece
 export function santaHouse(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), p = plan(s);
@@ -330,6 +359,18 @@ export function santaHouse(ctx, s) {
     fire.add(at(card(capsule(fx - 0.022 * R, win.y0 + 0.008 * R, fx + 0.02 * R, win.y0 + 0.012 * R, 0.009 * R), { color: C.woodDark, depth: 0.003, curveSegments: 6 }), 0, 0, zb + 0.0072));
     fire.add(at(card(capsule(fx - 0.016 * R, win.y0 + 0.013 * R, fx + 0.024 * R, win.y0 + 0.008 * R, 0.008 * R), { color: C.wood, depth: 0.003, curveSegments: 6 }), 0, 0, zb + 0.0078));
   }
+  // embers on the logs: they show when the flames die (Santa's boots in the grate), glowing and breathing
+  const emberMat = paperMaterial('#C2402A', { noCache: true }); emberMat.emissive = new THREE.Color('#FF5A26');
+  const embers = new THREE.Group();
+  { const r = rng(17); for (let i = 0; i < 7; i++) embers.add(at(card(ellipse(fx + (r() * 2 - 1) * 0.022 * R, win.y0 + (0.009 + r() * 0.006) * R, (0.004 + r() * 0.003) * R, (0.0025 + r() * 0.0015) * R, r() * 3), { material: emberMat, edgeColor: '#C2402A', depth: 0.0015, curveSegments: 6, castShadow: false }), 0, 0, zb + 0.0085)); }
+  fire.add(embers);
+  const emberGlow = glowSprite('#FF4A1E', 0.09 * R); emberGlow.position.set(fx, win.y0 + 0.012 * R, zb + 0.02); fire.add(emberGlow);
+  // a little smoke curling out of the dead fire
+  const smoke = [];
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.MeshStandardMaterial({ color: '#8C857E', roughness: 1, transparent: true, opacity: 0, depthWrite: false });
+    const b = new THREE.Mesh(new THREE.CircleGeometry(0.009 * R, 14), m); b.userData.noAO = true; fire.add(b); smoke.push({ b, m, ph: i / 4 });
+  }
   const flames = [];
   for (let [dx, h, w, col, z] of [[-0.012, 0.034, 0.011, '#E8742E', 0.0052], [0.01, 0.03, 0.01, '#E8742E', 0.0054], [0, 0.046, 0.014, '#F08A2C', 0.0056], [-0.002, 0.03, 0.008, '#FFD45E', 0.006], [0.006, 0.02, 0.006, '#FFE79A', 0.0064]]) {
     const F = R * 1.3; dx *= R; h *= F; w *= F;
@@ -414,6 +455,30 @@ export function santaHouse(ctx, s) {
   const legProxy = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.04), new THREE.MeshBasicMaterial({ visible: false })); legProxy.userData.hitProxy = true;
   const lph = new THREE.Group(); lph.position.set(ch.x, ch.top + 0.035, 0.02); lph.add(legProxy); root.add(lph);
 
+
+  // the sleigh parked on the ridge (Santa came by sleigh), two reindeer in harness ahead of it; the lead one's nose glows
+  const roofTeam = new THREE.Group(), rudolf = [];
+  {
+    const sy = roof.ridge + 0.012, sx = s.sleighX ?? -0.09, rz = 0.012, team = s.team ?? 1.4;
+    const sl = polyShape([[sx - 0.05, sy + 0.012], [sx + 0.03, sy + 0.012], [sx + 0.05, sy + 0.03], [sx + 0.056, sy + 0.05], [sx + 0.04, sy + 0.046], [sx + 0.024, sy + 0.03], [sx - 0.03, sy + 0.03], [sx - 0.046, sy + 0.05], [sx - 0.058, sy + 0.04]]);
+    roofTeam.add(at(card(sl, { color: C.red, depth: 0.012, curveSegments: 1 }), 0, 0, rz));
+    roofTeam.add(at(card(rect(sx - 0.048, sy + 0.025, sx + 0.026, sy + 0.029), { color: C.gold, depth: 0.0125, curveSegments: 1 }), 0, 0, rz + 0.0003));
+    roofTeam.add(at(card(capsule(sx - 0.058, sy + 0.004, sx + 0.05, sy + 0.004, 0.004), { color: C.gold, depth: 0.006, curveSegments: 6 }), 0, 0, rz + 0.004));
+    roofTeam.add(at(card(capsule(sx + 0.05, sy + 0.004, sx + 0.058, sy + 0.016, 0.004), { color: C.gold, depth: 0.006, curveSegments: 6 }), 0, 0, rz + 0.004));
+    for (const x of [-0.03, 0.03]) roofTeam.add(at(card(rect(sx + x - 0.002, sy + 0.004, sx + x + 0.002, sy + 0.013), { color: C.gold, depth: 0.006, curveSegments: 1 }), 0, 0, rz + 0.004));
+    roofTeam.add(at(card(ellipse(sx - 0.012, sy + 0.04, 0.026, 0.02), { color: C.sack, depth: 0.008, curveSegments: 12 }), 0, 0, rz - 0.003));
+    const rMat = (c) => ({ color: c });
+    const deer = [];
+    for (const [x, lead] of [[sx - 0.1, false], [sx - 0.17, true]]) {
+      const r = makeReindeer({ size: 0.042, d: -1, mat: rMat, body: pal.reindeer || '#8A6244', belly: pal.reindeerLight || '#D8BC98', antler: pal.antler || '#E3D2B4', hoof: '#2B231D', nose: lead ? '#D8302A' : '#2B231D' });
+      r.group.position.set(x, roof.ridge + 0.014, rz); roofTeam.add(r.group); deer.push(r);
+      if (lead) { const ng = glowSprite('#FF3A2A', 0.016); ng.position.set(x - 0.61 * 0.042, roof.ridge + 0.014 + 0.97 * 0.042, rz + 0.01); roofTeam.add(ng); rudolf.push(ng); }
+    }
+    // the harness: a red strap from the sleigh's nose to the lead's collar
+    roofTeam.add(at(card(capsule(sx - 0.056, sy + 0.022, sx - 0.17 + 0.012, roof.ridge + 0.014 + 0.032, 0.0022), { color: C.red, depth: 0.002, curveSegments: 4, castShadow: false }), 0, 0, rz + 0.007));
+    roofTeam.scale.setScalar(team); roofTeam.position.set(sx * (1 - team), roof.ridge * (1 - team), 0);
+    root.add(roofTeam); roofTeam.userData.deer = deer;
+  }
   // lights round the roof: eave, hips and ridge; bulbs (lit at night) and their glows
   const roofLights = [];
   {
@@ -508,7 +573,7 @@ export function santaHouse(ctx, s) {
     ce.geometry.rotateX(-Math.PI / 2); ce.position.set(0, win.y1 + 0.02, 0); halves[side].add(ce);
     halves[side].add(flakeG[side]);
   }
-  const moving = new Set([legsG, santaG, fire, ...stockings, table, garland, tree, soot.g, snowPuff.g, bulbs, lph, ...flames.map((f) => f.g)]);
+  const moving = new Set([...roofTeam.userData.deer.map((r) => r.head), legsG, santaG, fire, ...stockings, table, garland, tree, soot.g, snowPuff.g, bulbs, lph, ...flames.map((f) => f.g)]);
   const isMoving = (o) => { for (let a = o; a; a = a.parent) if (moving.has(a) || a === flakeG.left || a === flakeG.right) return true; return false; };
   for (const h of [halves.left, halves.right]) mergeStatic(h, isMoving);
   const parts = [halfPart(noAO(halves.left), frames, 'left'), halfPart(halves.right, frames, 'right')];
@@ -535,7 +600,7 @@ export function santaHouse(ctx, s) {
   }
 
   // ---- the pull-tab
-  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || C.red, backTime: s.tab?.backTime ?? 2.6 });
+  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || C.red, backTime: s.tab?.backTime ?? 0.6, onBegin: () => { st.auto = 0; st.holdUntil = -1; } });
   parts.push(tab.part);
 
   // ---- state and pose
@@ -558,17 +623,24 @@ export function santaHouse(ctx, s) {
     santaG.visible = drop > 0.001;
     santa.armL.rotation.z = k > 0.9 ? 0.25 * Math.sin(st.t * 7) : 0;
     // the fire ducks while he is in it
-    st.fireK = 1 - 0.85 * sstep(0.46, 0.56, k) * (1 - sstep(0.72, 0.9, k));
+    st.fireK = 1 - sstep(0.46, 0.56, k);
     fireGlow.material.opacity = (0.15 + 0.6 * st.lamps) * st.fireK; hearthGlow.material.opacity = (0.08 + 0.75 * st.lamps) * st.fireK;
     for (const f of flames) f.m.emissiveIntensity = 0.55 + 0.75 * st.lamps;
     for (const m of roomMats) m.emissiveIntensity = 0.16 + 0.46 * st.lamps;
     for (const m of bulbMats.values()) m.emissiveIntensity = 1.5 * st.lamps;
     flakeMat.emissiveIntensity = 0.05 + 0.25 * st.lamps;
     roofMat.color.setRGB(1, 1, 1).lerp(ROOF_NIGHT, st.lamps);
+    for (const ng of rudolf) ng.material.opacity = 0.75 * st.lamps * (0.8 + 0.2 * Math.sin(st.t * 3));
+    roofTeam.userData.deer.forEach((r, i) => { r.head.rotation.z = 0.12 * Math.max(0, Math.sin(st.t * 0.9 + i * 2.4)) ** 3; });
     snowMat.color.copy(SNOW_DAY).lerp(SNOW_NIGHT, st.lamps); iceMat.color.copy(ICE_DAY).lerp(SNOW_NIGHT, st.lamps);
     roomGlow[0].material.opacity = roomGlow[1].material.opacity = 0.38 * st.lamps;
     roomGlow[2].material.opacity = roomGlow[3].material.opacity = 0.3 * st.lamps;
-    wallMat.emissiveIntensity = 1.2 * st.lamps;
+    wallMat.emissiveIntensity = 1.7 * st.lamps;
+    const dead = 1 - st.fireK, breathe = 0.7 + 0.3 * Math.sin(st.t * 2.3);
+    emberMat.emissiveIntensity = (0.25 + 0.9 * st.lamps) * (0.35 + 0.65 * dead * breathe);
+    emberGlow.material.opacity = dead * (0.15 + 0.5 * st.lamps) * breathe;
+    for (const f of flames) f.g.visible = st.fireK > 0.02;
+    for (const w of smoke) { const q = (st.t * 0.42 + w.ph) % 1; w.b.position.set(fx + 0.012 * R * Math.sin(q * 5 + w.ph * 6), fb.y0 + 0.02 * R + q * 0.1 * R, zb + 0.032 + w.ph * 0.002); w.b.scale.setScalar(0.6 + 1.6 * q); w.m.opacity = 0.5 * dead * Math.sin(Math.PI * q); }
   };
   const twinkle = () => {
     for (const gs of glowSets) {
@@ -611,6 +683,8 @@ export function santaHouse(ctx, s) {
       dt = Math.min(dt, 0.05); st.t = t;
       const busyTab = tab.tick(dt);
       // a tap on the legs: he drops, stays a moment, then goes back up
+      // a full pull: hold him down after the tab springs back, then let him go back up, so the next pull plays again
+      if (tab.pulling && tab.k > 0.92) { st.holdUntil = t + (s.hold ?? 4); st.auto = Math.max(st.auto, tab.k); }
       const want = t < st.holdUntil ? 1 : 0;
       const autoV = st.auto;
       st.auto += (want - st.auto) * Math.min(1, dt * (want ? 1.6 : 0.7)); if (st.auto < 1e-3) st.auto = 0;
@@ -648,4 +722,176 @@ export function santaHouse(ctx, s) {
   };
 }
 
-export const declares6 = { santaHouse: santaDeclare };
+
+// ---------------------------------------------------------------- the front yard
+//   santa-yard   two V-fold layers in front of the house. The yard: a lit tree hung with coloured bulbs, a snowman and
+//                a sled on one half; two lit lawn reindeer (white wicker, glowing at night; one grazes now and then)
+//                and a snowy pine in warm white lights on the other. The fence: a white picket fence near the reader,
+//                open at the path, strung with warm bulbs. Night: every string and both reindeer glow.
+function glowCloud(list, size) {
+  const pos = new Float32Array(list.length * 3), col = new Float32Array(list.length * 3), base = list.map((b) => new THREE.Color(b.c));
+  list.forEach((b, i) => pos.set([b.x, b.y, b.z], i * 3));
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTexture(), size: size / Math.tan(15 * Math.PI / 180), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true }));
+  pts.frustumCulled = false; pts.userData.glow = true;
+  return {
+    pts,
+    update(lamps, t, steady = 0) {
+      for (let i = 0; i < list.length; i++) { const ph = i * 1.7, v = lamps * (steady || list[i].steady ? 0.9 : 0.6 + 0.4 * Math.sin(t * 1.9 + ph) * Math.sin(t * 0.7 + ph * 2)); col[i * 3] = base[i].r * v; col[i * 3 + 1] = base[i].g * v; col[i * 3 + 2] = base[i].b * v; }
+      geo.attributes.color.needsUpdate = true; pts.visible = lamps > 0.01;
+    },
+  };
+}
+function yardPlan(s) {
+  const fence = { x0: s.fence?.x0 ?? -0.5, reach: s.fence?.reach ?? 0.9, h: s.fence?.h ?? 0.06, gap: s.fence?.gap ?? 0.1 };
+  return { x0: s.x0 ?? -0.16, reach: s.reach ?? [0.74, 0.8], height: s.height ?? [0.3, 0.27], fence };
+}
+function yardDeclare(s, book) {
+  const { theta, gamma } = vAngles(s, book), p = yardPlan(s);
+  const out = { vlayers: [{ name: 'yard', x0: p.x0, theta, gamma, reach: p.reach, height: p.height }] };
+  if (s.fence !== false) out.vlayers.push({ name: 'fence', x0: p.fence.x0, theta, gamma, reach: [p.fence.reach, p.fence.reach], height: [p.fence.h + 0.02, p.fence.h + 0.02] });
+  return out;
+}
+export function santaYard(ctx, s) {
+  const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), P = yardPlan(s);
+  const C = { snow: pal.snow || '#FBFCFD', pine: pal.xmasTree || '#2F6A46', pineDark: pal.xmasTreeDark || '#1F4A33', red: pal.santa || '#C23B32', gold: pal.ribbon || '#E2B84F',
+    wood: pal.wood || '#A37D56', woodDark: pal.woodDark || '#735A40', coal: '#26221F', carrot: '#E07A2E', scarf: pal.scarfRed || '#B8403A', picket: pal.trim || '#FBFAF5',
+    wicker: pal.wicker || '#EFE6D2', warm: pal.bulbGlow || '#FFD08A', bulbs: pal.bulbColors || ['#F2C14E', '#E0533F', '#4F8FD8', '#58B26A', '#E58FB0'] };
+  const snowMat = paperMaterial(C.snow, { noCache: true }), SNOW_DAY = new THREE.Color(C.snow), SNOW_NIGHT = new THREE.Color(pal.snowNight || '#8E9DB4');
+  const snow = { material: snowMat, edgeColor: C.snow };
+  const snowmanMat = paperMaterial(C.snow, { noCache: true }); snowmanMat.emissive = new THREE.Color('#FFE6C2');
+  const SNOWMAN_NIGHT = new THREE.Color(pal.snowmanNight || '#D9DEE8');
+  const snowmanGlow = glowSprite('#FFC98A', 1); snowmanGlow.scale.set(0.2, 0.17, 1);
+  const bulbMats = new Map();
+  const bulbMat = (c) => { if (!bulbMats.has(c)) { const m = paperMaterial(c === C.warm ? (pal.bulb || '#F3E3BF') : c, { noCache: true }); m.emissive = new THREE.Color(c); bulbMats.set(c, m); } return bulbMats.get(c); };
+  const parts = [], glows = [], moving = [];
+  const bulbCard = (g, b, r = 0.0034) => g.add(at(card(ellipse(b.x, b.y, r * 0.8, r), { material: bulbMat(b.c), depth: 0.002, curveSegments: 6, castShadow: false }), 0, 0, b.z - 0.001));
+  // a tiered conifer with snow on its tips; lights: 'multi' or 'warm' strings in swags, a star
+  function conifer(g, x, H, W, seed, lights, star) {
+    const r = rng(seed), tiers = 5, list = [];
+    for (let i = 0; i < tiers; i++) {
+      const y0 = 0.018 + i * (H - 0.03) / tiers * 0.92, y1 = y0 + (H - 0.03) / tiers * 1.45, w = W / 2 * (1 - i / tiers * 0.8);
+      const sh = new THREE.Shape(); sh.moveTo(x - w, y0);
+      for (let k = 1; k <= 6; k++) sh.lineTo(x - w + 2 * w * k / 6, y0 - (k % 2 ? 0.006 : 0)); sh.lineTo(x, y1); sh.closePath();
+      g.add(at(card(sh, { color: i % 2 ? C.pine : C.pineDark, depth: 0.004, curveSegments: 1 }), 0, 0, i * 0.0012));
+      const sn = new THREE.Shape(); sn.moveTo(x - w * 0.8, y0 + 0.006); sn.quadraticCurveTo(x - w * 0.3, y0 + 0.02, x, y1 - (y1 - y0) * 0.3); sn.quadraticCurveTo(x - w * 0.2, y0 + 0.012, x - w * 0.8, y0 + 0.006);
+      g.add(at(card(sn, { ...snow, depth: 0.0042, curveSegments: 6, castShadow: false }), 0, 0, i * 0.0012 + 0.0006));
+      if (lights) for (let k = 0; k < 6; k++) { const t = (k + 0.5) / 6, xx = x - w * 0.85 + 1.7 * w * t, yy = y0 + 0.006 + 0.012 * Math.sin(t * Math.PI) + (y1 - y0) * 0.1; list.push({ x: xx, y: yy, z: i * 0.0012 + 0.004, c: lights === 'warm' ? C.warm : C.bulbs[(k + i) % C.bulbs.length] }); }
+    }
+    g.add(card(rect(x - 0.008, 0, x + 0.008, 0.024), { color: C.woodDark, depth: 0.006, curveSegments: 1 }));
+    if (star) {
+      const st = new THREE.Shape(), top = 0.018 + (tiers - 1) * (H - 0.03) / tiers * 0.92 + (H - 0.03) / tiers * 1.45;
+      for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.007 : 0.016; const px = x + Math.cos(a) * rr, py = top + 0.006 + Math.sin(a) * rr; i ? st.lineTo(px, py) : st.moveTo(px, py); }
+      g.add(at(card(st, { material: bulbMat('#FFE6A0'), depth: 0.003, curveSegments: 1 }), 0, 0, 0.008));
+      list.push({ x, y: top + 0.006, z: 0.01, c: '#FFE6A0', steady: true });
+    }
+    for (const b of list) bulbCard(g, b);
+    return list;
+  }
+
+  // ---- the yard layer
+  const yr = new THREE.Group(), yList = [], [yL, yR] = P.reach;
+  const tx = s.tree ?? -0.6;
+  yList.push(...conifer(yr, tx, s.treeH ?? 0.27, 0.18, 3, 'multi', true));
+  // presents under the yard tree? no: a snowman beside it, a sled leaning by him
+  {
+    const sx = s.snowman ?? -0.38, g = new THREE.Group();
+    for (const [y, r] of [[0.036, 0.04], [0.094, 0.03], [0.14, 0.021]]) g.add(at(card(ellipse(sx, y, r, r * 0.97), { material: snowmanMat, edgeColor: C.snow, depth: 0.012, curveSegments: 18 }), 0, 0, 0));
+    snowmanGlow.position.set(sx - 0.03, 0.05, 0.03); yr.add(snowmanGlow);
+    g.add(at(card(roundRect(sx - 0.026, 0.114, sx + 0.026, 0.124, 0.004), { color: C.scarf, depth: 0.014, curveSegments: 4 }), 0, 0, 0.0005));
+    g.add(at(card(polyShape([[sx + 0.01, 0.12], [sx + 0.02, 0.12], [sx + 0.028, 0.088], [sx + 0.016, 0.09]]), { color: C.scarf, depth: 0.002, curveSegments: 1 }), 0, 0, 0.0075));
+    g.add(at(card(polyShape([[sx, 0.143], [sx, 0.135], [sx + 0.026, 0.138]]), { color: C.carrot, depth: 0.003, curveSegments: 1 }), 0, 0, 0.0075));
+    for (const [ex, ey] of [[-0.008, 0.146], [0.006, 0.147], [0, 0.104], [0, 0.088], [0, 0.072]]) g.add(at(card(ellipse(sx + ex, ey, 0.0028, 0.0028), { color: C.coal, depth: 0.002, curveSegments: 6 }), 0, 0, 0.0068));
+    g.add(at(card(rect(sx - 0.024, 0.156, sx + 0.024, 0.161), { color: C.coal, depth: 0.012, curveSegments: 1 }), 0, 0, 0));
+    g.add(at(card(rect(sx - 0.016, 0.16, sx + 0.016, 0.19), { color: C.coal, depth: 0.012, curveSegments: 1 }), 0, 0, 0));
+    g.add(at(card(rect(sx - 0.016, 0.164, sx + 0.016, 0.17), { color: C.red, depth: 0.0124, curveSegments: 1 }), 0, 0, 0));
+    for (const sg of [-1, 1]) { g.add(at(card(capsule(sx + sg * 0.026, 0.1, sx + sg * 0.065, 0.128, 0.003), { color: C.woodDark, depth: 0.002, curveSegments: 3 }), 0, 0, -0.002)); g.add(at(card(capsule(sx + sg * 0.052, 0.12, sx + sg * 0.058, 0.136, 0.0024), { color: C.woodDark, depth: 0.002, curveSegments: 3 }), 0, 0, -0.002)); }
+    g.position.z = 0.01; yr.add(g);
+    // the sled, leaning on its tail against the snow bank
+    const sl = new THREE.Group(), lx = s.sled ?? -0.27;
+    sl.add(card(roundRect(lx - 0.012, 0.004, lx + 0.012, 0.085, 0.006), { color: C.red, depth: 0.004, curveSegments: 4 }));
+    for (let y = 0.016; y < 0.08; y += 0.016) sl.add(at(card(rect(lx - 0.012, y, lx + 0.012, y + 0.002), { color: '#8E2F2A', depth: 0.0042, curveSegments: 1 }), 0, 0, 0));
+    for (const sg of [-1, 1]) { sl.add(at(card(capsule(lx + sg * 0.014, 0.0, lx + sg * 0.014, 0.084, 0.003), { color: C.coal, depth: 0.006, curveSegments: 4 }), 0, 0, 0.002)); }
+    sl.add(at(card(capsule(lx - 0.014, 0.096, lx + 0.014, 0.096, 0.003), { color: C.coal, depth: 0.006, curveSegments: 4 }), 0, 0, 0.002));
+    sl.rotation.z = 0; sl.position.z = 0.012; yr.add(sl);
+  }
+  // two lit lawn reindeer: white wicker by day, glowing warm white wire at night
+  const wickerMat = paperMaterial(C.wicker, { noCache: true }); wickerMat.emissive = new THREE.Color('#FFE9BE');
+  const wm = () => ({ material: wickerMat, edgeColor: C.wicker });
+  const lawnDeer = [];
+  for (const [x, size, graze, ph] of [[s.deerA ?? 0.27, 0.085, false, 0], [s.deerB ?? 0.47, 0.08, true, 1.7]]) {
+    const r = makeReindeer({ size, d: -1, mat: wm, body: C.wicker, belly: C.wicker, antler: C.wicker, hoof: C.wicker, graze });
+    r.group.position.set(x, 0.004, 0.014); yr.add(r.group); moving.push(r.head); lawnDeer.push({ r, ph, graze });
+    for (const [gx, gy] of r.glow) yList.push({ x: x + gx, y: 0.004 + gy, z: 0.022, c: '#FFE7B8', steady: true });
+    const hg = glowCloud(r.headGlow.map(([gx, gy]) => ({ x: gx, y: gy, z: 0.008, c: '#FFE7B8', steady: true })), 0.03); r.head.add(hg.pts); glows.push(hg);
+  }
+  yList.push(...conifer(yr, s.pine ?? 0.68, s.pineH ?? 0.24, 0.17, 6, 'warm', false));
+  const yard = splitAtCrease(yr);
+  // ---- the fence layer
+  const fr = new THREE.Group(), fList = [], F = P.fence;
+  if (s.fence !== false) {
+    fr.add(card(snowCap(-F.reach, 0.014, F.reach, 0.014, 0.01, 5, 0), { ...snow, depth: 0.005, curveSegments: 1 }));
+    for (const sg of [-1, 1]) {
+      const a = F.gap, b = F.reach - 0.02;
+      for (const ry of [0.018, F.h - 0.018]) fr.add(at(card(rect(sg < 0 ? -b : a, ry, sg < 0 ? -a : b, ry + 0.007), { color: C.picket, depth: 0.004, curveSegments: 1 }), 0, 0, -0.003));
+      for (let x = a + 0.006; x < b; x += 0.021) { const px = sg * x; fr.add(card(polyShape([[px - 0.0055, 0], [px + 0.0055, 0], [px + 0.0055, F.h - 0.008], [px, F.h], [px - 0.0055, F.h - 0.008]]), { color: C.picket, depth: 0.003, curveSegments: 1 })); }
+      for (let x = a; x <= b + 1e-6; x += (b - a) / 5) {
+        const px = sg * x; fr.add(at(card(rect(px - 0.008, 0, px + 0.008, F.h + 0.01), { color: C.picket, depth: 0.01, curveSegments: 1 }), 0, 0, 0.001));
+        fr.add(at(card(ellipse(px, F.h + 0.011, 0.011, 0.005), { ...snow, depth: 0.012, curveSegments: 10 }), 0, 0, 0.001));
+      }
+      // the string along the top rail: swags between the posts
+      const posts = []; for (let x = a; x <= b + 1e-6; x += (b - a) / 5) posts.push(sg * x);
+      for (let i = 0; i < posts.length - 1; i++) {
+        const x0 = posts[i], x1 = posts[i + 1], n = 6;
+        for (let k = 0; k <= n; k++) {
+          const t = k / n, x = x0 + (x1 - x0) * t, y = F.h + 0.006 - 0.014 * Math.sin(Math.PI * t);
+          if (k < n) { const t2 = (k + 1) / n, xx = x0 + (x1 - x0) * t2, yy = F.h + 0.006 - 0.014 * Math.sin(Math.PI * t2); fr.add(at(card(capsule(x, y, xx, yy, 0.0011), { color: pal.wire || '#3B342E', depth: 0.001, curveSegments: 3, castShadow: false }), 0, 0, 0.008)); }
+          if (k > 0 && k < n) fList.push({ x, y: y - 0.003, z: 0.01, c: C.warm });
+        }
+      }
+    }
+    for (const b of fList) bulbCard(fr, b, 0.003);
+  }
+  const fence = splitAtCrease(fr);
+
+  // ---- parts: each layer's halves, its glows, a contact shade
+  const yFrames = layerFrames(P.x0, theta, gamma), fFrames = layerFrames(F.x0, theta, gamma);
+  const keep = new Set(moving);
+  const isMoving = (o) => { for (let a = o; a; a = a.parent) if (keep.has(a)) return true; return false; };
+  for (const [halves, frames, list, size, reach] of [[yard, yFrames, yList, 0.03, P.reach], [fence, fFrames, fList, 0.03, [F.reach, F.reach]]]) {
+    if (!halves.left.children.length && !halves.right.children.length) continue;
+    for (const [side, sg] of [['left', -1], ['right', 1]]) {
+      const h = halves[side]; mergeStatic(h, isMoving); noAO(h);
+      const sel = list.filter((b) => (sg < 0 ? b.x < 0 : b.x >= 0));
+      if (sel.length) { const gc = glowCloud(sel, size); h.add(gc.pts); glows.push(gc); }
+      parts.push(halfPart(h, frames, side));
+      if (frames === fFrames) { const g = new THREE.Group(); const st = aoStrip(sg < 0 ? -reach[0] : 0, sg < 0 ? 0 : reach[1], 0.04, 0.2); st.position.z = -0.006; g.add(st); parts.push(halfPart(g, frames, side, { ao: true })); }
+    }
+  }
+  let lamps = 0, tNow = 0;
+  const light = () => {
+    for (const m of bulbMats.values()) m.emissiveIntensity = 1.6 * lamps;
+    wickerMat.emissiveIntensity = 1.15 * lamps;
+    snowMat.color.copy(SNOW_DAY).lerp(SNOW_NIGHT, lamps);
+    snowmanMat.color.copy(SNOW_DAY).lerp(SNOWMAN_NIGHT, lamps); snowmanMat.emissiveIntensity = 0.42 * lamps; snowmanGlow.material.opacity = 0.42 * lamps;
+    for (const g of glows) g.update(lamps, tNow);
+  };
+  ctx.lamp((k) => { lamps = k; light(); });
+  light();
+  return {
+    parts,
+    tick(t, dt, loops) {
+      tNow = t;
+      if (loops) for (const d of lawnDeer) {
+        // a lawn deer's head on its motor: the grazer dips to the snow now and then, the other looks round
+        const c = (t * 0.35 + d.ph) % 1;
+        d.r.head.rotation.z = d.graze ? 0.75 * sstep(0.1, 0.25, c) * (1 - sstep(0.6, 0.75, c)) : -0.18 * Math.sin(t * 0.6 + d.ph);
+      }
+      if (lamps > 0.01) for (const g of glows) g.update(lamps, t);
+      return loops || lamps > 0.01 ? 'fast' : false;
+    },
+    mount: { layers: [{ x0: P.x0, frames: yFrames }, { x0: F.x0, frames: fFrames }], frames: yFrames, x0: P.x0, theta, gamma },
+  };
+}
+
+export const declares6 = { santaHouse: santaDeclare, santaYard: yardDeclare };

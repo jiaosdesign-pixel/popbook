@@ -4,14 +4,15 @@
 //             sutro), printed windows that light at night, red beacons, light streaks on the water
 //     show    the fireworks: die-cut paper starbursts (chrys, peony, willow, ring), launched from barges on a
 //             strip of water. Tap a spot in the sky or a barge: a shell climbs on a paper streamer, the burst
-//             blooms and fades. By day the same tap makes a smoke puff. At night bursts go off on their own,
+//             blooms and fades. By day the same tap sends a flock of gulls wheeling up off the water. At night bursts go off on their own,
 //             glow, throw coloured light on the scene and lay their reflections on the water.
 //     bridge  a double suspension span with a centre anchorage on the crease: X-braced silver towers, a main
 //             cable with suspenders, traffic crossing (head and tail lights at night), beacons, and at night a
 //             light pattern running along the suspenders
 //     crowd   the near promenade: a railing, lamp posts, a sidewalk post clock and people seen from behind,
 //             looking up. Pull the tab at the reader's edge (or tap the clock): the second hand ticks down the
-//             last ten seconds; at twelve the finale fires every burst, the fireboat barges spray, the crowd cheers.
+//             last ten seconds; at twelve the finale fires every burst (by day: noon, every gull goes up), the barges spray, the crowd
+//             cheers. The tab springs back; every pull plays the countdown again.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture } from '../engine/paper.js';
 import { sstep } from '../engine/motion.js';
@@ -172,7 +173,7 @@ function buildCity(ctx, C, frames, parts, lamps) {
         const f = sils[i];
         if (lit(b)) {
           const cool = hash(i, 4) > 0.55;
-          winRows(b, f, (xx, y) => { if (hash(n++, row + 3) > (row ? 0.42 : 0.5)) { g.fillStyle = cool ? '#DDE6FF' : '#FFD9A0'; g.fillRect(xx, y, 0.0046, 0.0066); } });
+          winRows(b, f, (xx, y) => { if (hash(n++, row + 3) > (row ? 0.3 : 0.4)) { g.fillStyle = cool ? '#DDE6FF' : '#FFD9A0'; g.fillRect(xx, y, 0.0046, 0.0066); } });
           if (b.kind === 'crown') { g.fillStyle = '#F4F6FF'; g.beginPath(); for (let X = b.x - b.w / 2; X <= b.x + b.w / 2; X += 0.001) g.lineTo(X, f(X)); for (let X = b.x + b.w / 2; X >= b.x - b.w / 2; X -= 0.001) g.lineTo(X, f(X) - 0.03); g.fill(); }
         } else {
           const r = rng(11 + i); g.fillStyle = '#FFD79A';
@@ -183,7 +184,7 @@ function buildCity(ctx, C, frames, parts, lamps) {
     }, 900, 2048);
     const mat = paperMaterial('#fff', { map: tex, emissiveMap: glow, emissive: '#ffffff' });
     lamps.push((k) => {
-      mat.emissiveIntensity = (row ? 1.1 : 0.75) * k;
+      mat.emissiveIntensity = (row ? 1.6 : 1.0) * k;
       const d = row ? [0.6, 0.55, 0.4] : [0.7, 0.64, 0.48];
       mat.color.setRGB(1 - d[0] * k, 1 - d[1] * k, 1 - d[2] * k);
     });
@@ -210,7 +211,8 @@ function buildCity(ctx, C, frames, parts, lamps) {
     const m = pagePool(hash(i, 8) > 0.4 ? '#FFD9A0' : '#DDE6FF', b.x, b.w * 0.45, 0.008, 0.12 + 0.04 * hash(i, 2));
     halves[sideOf(b.x)].add(m); strk.push(m);
   });
-  lamps.push((k) => { for (const s of beacons) s.material.opacity = 0.9 * k; for (const m of strk) m.material.opacity = 0.26 * k; });
+  ctx.beacons.push(...beacons);
+  lamps.push((k) => { for (const m of strk) m.material.opacity = 0.3 * k; });
   for (const side of SIDES) { mergeStatic(halves[side]); parts.push(halfPart(halves[side], frames, side)); }
   footShades(parts, frames, C.reach, 0.2);
 }
@@ -246,33 +248,24 @@ function burstShapes(kind, R) {
   }
   return { L1, L2, L3: [star(8, R * 0.16, R * 0.07, 0.2)] };
 }
-const soften = (hex, k) => '#' + new THREE.Color(hex).lerp(new THREE.Color('#F3F1EC'), k).getHexString();
 function makeBurst(b) {
   const R = b.r, [c1, c2, c3] = b.colors || ['#FFFFFF', '#F3D79A', '#FFFFFF'];
   const g = new THREE.Group(); g.position.set(b.x, b.y, 0.014);
   const bloom = new THREE.Group(); g.add(bloom);
-  const nightSet = new THREE.Group(), daySet = new THREE.Group(); bloom.add(nightSet, daySet);
+  const nightSet = new THREE.Group(); bloom.add(nightSet);
   const sh = burstShapes(b.kind, R);
   const nightMats = [fadeMat(c1), fadeMat(c2), fadeMat(c3)];
   const outer = flatCard(sh.L1, nightMats[0]); const mid = flatCard(sh.L2, nightMats[1]); mid.position.z = 0.0022;
   const core = flatCard(sh.L3, nightMats[2]); core.position.z = 0.0042;
   const outerG = new THREE.Group(); outerG.add(outer);
   nightSet.add(outerG, mid, core);
-  // the day puff: a smoke cloud with a few coloured flecks
-  const dayMats = [fadeMat('#E2DED6', false), fadeMat('#FBFAF6', false), fadeMat(soften(c1, 0.2), false)];
-  const lobes = [[0, 0, 0.5], [-0.36, -0.1, 0.36], [0.38, -0.06, 0.38], [-0.18, 0.3, 0.34], [0.2, 0.28, 0.36], [0.02, -0.24, 0.38]];
-  const puffBack = flatCard(lobes.map(([x, y, r]) => ellipse((x + 0.05) * R, (y - 0.05) * R, r * R, r * R)), dayMats[0]); puffBack.position.z = -0.002;
-  const puff = flatCard(lobes.map(([x, y, r]) => ellipse(x * R, y * R, r * R * 0.94, r * R * 0.94)), dayMats[1]);
-  const flecks = flatCard(ringOf(9, R * 0.7, R * 0.05, 0.3), dayMats[2]); flecks.position.z = 0.0022;
-  daySet.add(puffBack, puff, flecks);
   const glow = glowSprite(c1, R * 2.6); glow.position.z = -0.004; g.add(glow);
   const flash = glowSprite('#FFFFFF', R * 1.7); flash.position.z = 0.006; g.add(flash);
   g.visible = false;
-  return { b, g, bloom, nightSet, daySet, outerG, nightMats, dayMats, glow, flash, age: -1, wait: 0, mode: 'night', color: new THREE.Color(c1) };
+  return { b, g, bloom, nightSet, outerG, nightMats, glow, flash, age: -1, wait: 0, mode: 'night', color: new THREE.Color(c1) };
 }
 // timings (s): the climb, the bloom, the hold, the fade
 const NIGHT_T = { rise: 0.55, bloom: 0.42, hold: 1.25, fade: 1.15 };
-const DAY_T = { rise: 0.45, bloom: 0.6, hold: 1.5, fade: 1.6 };
 const backOut = (t) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2; };
 
 function buildShow(ctx, S, frames, parts, lamps, st) {
@@ -344,13 +337,61 @@ function buildShow(ctx, S, frames, parts, lamps, st) {
   // a static, fitted copy of the water strip's extent so the camera frames the layer's foot (the bursts stay out of the fit)
   for (const side of SIDES) { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.BoxGeometry(side === 'left' ? RL : RR, wh, 0.002), new THREE.MeshBasicMaterial({ visible: false })); m.position.set(side === 'left' ? -RL / 2 : RR / 2, wh / 2, 0); g.add(m); parts.push(halfPart(g, frames, side)); }
 
-  const fire = (B, wait = 0, quick = false) => {
-    B.age = 0; B.held = false; B.release = null; B.wait = wait; B.quick = quick; B.mode = st.night > 0.5 ? 'night' : 'day';
+  const fire = (B, wait = 0, quick = false, force = false) => {
+    if (st.night <= 0.5 && !force) { launchFlock(B.side, B.b.x); return; } // no fireworks by day: the gulls go up
+    B.age = 0; B.held = false; B.release = null; B.wait = wait; B.quick = quick; B.mode = 'night';
     B.g.visible = false; B.trail.visible = false;
-    const T = B.mode === 'night' ? NIGHT_T : DAY_T; B.T = quick ? { ...T, rise: T.rise * 0.7 } : T;
-    B.nightSet.visible = B.mode === 'night'; B.daySet.visible = B.mode !== 'night';
-    B.trailMat.color.set(B.mode === 'night' ? '#FFE6A8' : '#E4DFD6'); B.trailMat.emissive.set(B.mode === 'night' ? '#FFE6A8' : '#000000');
+    B.T = quick ? { ...NIGHT_T, rise: NIGHT_T.rise * 0.7 } : NIGHT_T;
     B.spin = (hash(B.i, st.fired++) - 0.5) * 0.8;
+  };
+  // by day: flocks of paper gulls that lift off the water and wheel up and away (two per half, so taps can overlap)
+  const gullMats = { body: fadeMat(pal.gullBody || '#F7F5F0', false), wing: fadeMat(pal.gullWing || '#E4E1DA', false), tip: fadeMat(pal.gullTip || '#2E2E2E', false), beak: fadeMat(pal.gullBeak || '#E0A23C', false) };
+  const wingShape = () => { const w = new THREE.Shape(); w.moveTo(-0.004, 0); w.quadraticCurveTo(-0.012, 0.018, -0.03, 0.022); w.quadraticCurveTo(-0.016, 0.01, 0.006, 0.002); w.closePath(); return w; };
+  const makeGull = () => {
+    const g = new THREE.Group(), far = new THREE.Group(), near = new THREE.Group();
+    const wf = flatCard([wingShape()], gullMats.wing, 0.0012); wf.scale.set(-0.9, 0.9, 1); far.add(wf); far.position.z = -0.002;
+    const body = flatCard([ellipse(0, 0, 0.016, 0.005), ellipse(0.015, 0.003, 0.005, 0.0045)], gullMats.body, 0.0014);
+    const beak = flatCard([polyShape([[0.019, 0.003], [0.026, 0.002], [0.019, 0.0015]])], gullMats.beak, 0.001); beak.position.z = 0.0008;
+    near.add(flatCard([wingShape()], gullMats.wing, 0.0012), flatCard([polyShape([[-0.024, 0.02], [-0.031, 0.022], [-0.026, 0.017]])], gullMats.tip, 0.0012)); near.position.z = 0.002;
+    g.add(far, body, beak, near); g.scale.setScalar(1.5); g.visible = false;
+    return { g, far, near, x: 0, y: 0 };
+  };
+  const flocks = [];
+  for (const side of SIDES) for (let f = 0; f < 2; f++) {
+    const birds = []; for (let j = 0; j < 7; j++) { const b = makeGull(); halves[side].add(b.g); birds.push(b); }
+    flocks.push({ side, birds, age: -1, x: 0 });
+  }
+  const R = side => side === 'left' ? RL : RR;
+  function launchFlock(side, x) {
+    const own = flocks.filter((f) => f.side === side), fl = own.find((f) => f.age < 0) || own.sort((p, q) => q.age - p.age)[0];
+    fl.age = 0; fl.x = x; fl.seed = st.fired++;
+  }
+  const FLOCK_T = 4.6;
+  const updateFlocks = (dt) => {
+    let busy = false;
+    for (const fl of flocks) {
+      if (fl.age < 0) continue;
+      busy = true; fl.age += dt;
+      const out = fl.side === 'left' ? -1 : 1, lim = R(fl.side) - 0.03;
+      fl.birds.forEach((b, j) => {
+        const u = Math.max(0, Math.min(1, (fl.age - j * 0.11) / FLOCK_T));
+        if (u <= 0 || u >= 1) { b.g.visible = false; return; }
+        const e = sstep(0, 1, u), rad = (0.02 + 0.1 * e) * (0.75 + 0.5 * hash(j, fl.seed)), th = hash(j, fl.seed + 3) * 6.28 + out * 5.2 * u;
+        const cx = fl.x + out * 0.14 * e + (j - 3) * 0.012 * (1 - e), cy = 0.05 + 0.5 * e;
+        const x = Math.max(-lim, Math.min(lim, cx + rad * Math.cos(th))), y = cy + 0.45 * rad * Math.sin(th);
+        const dir = x - b.x >= 0 ? 1 : -1; b.x = x; b.y = y;
+        b.g.visible = out * x > 0.015; b.g.position.set(x, y, 0.03 + 0.004 * j);
+        const sc = 1.5 * (1 - 0.3 * e); b.g.scale.set(sc * dir, sc, sc);
+        const flap = (0.15 + 0.55 * (1 - e)) * Math.sin(fl.age * (16 - 8 * e) + j * 1.3);
+        b.near.rotation.z = flap; b.far.rotation.z = -flap * 0.8; b.g.rotation.z = dir * 0.25 * (1 - e);
+      });
+      const fade = 1 - sstep(0.8, 1, (fl.age - 0.66) / FLOCK_T);
+      fl.fade = fade;
+      if (fl.age > FLOCK_T + 0.8) { fl.age = -1; for (const b of fl.birds) b.g.visible = false; }
+    }
+    const f = Math.min(1, ...flocks.filter((q) => q.age >= 0).map((q) => q.fade ?? 1));
+    for (const m of Object.values(gullMats)) m.opacity = f;
+    return busy;
   };
   const reduced = () => !st.loops;
   const update = (dt) => {
@@ -387,9 +428,6 @@ function buildShow(ctx, S, frames, parts, lamps, st) {
         B.g.position.y = B.b.y - 0.016 * grow * grow;
         B.outerG.scale.set(1, 1 - 0.08 * grow, 1); B.outerG.position.y = -0.006 * grow;
         B.nightMats.forEach((m, j) => { m.opacity = j === 0 ? fade : Math.max(0, fade * 1.25 - 0.25 * j); m.emissiveIntensity = (0.25 + 0.9 * k) * (0.6 + 0.4 * fade); });
-      } else {
-        B.g.position.y = B.b.y + 0.03 * grow; B.g.position.x = B.b.x + 0.018 * grow;
-        B.dayMats.forEach((m) => { m.opacity = fade * 0.95; });
       }
       const env = sstep(0, 0.12, t) * fade;
       B.glow.material.opacity = night ? 0.5 * env * k : 0;
@@ -403,6 +441,7 @@ function buildShow(ctx, S, frames, parts, lamps, st) {
       if (w > 0.001) L.color.setRGB(col[side].r / w, col[side].g / w, col[side].b / w);
       L.intensity = Math.min(0.7, 0.5 * w) * k;
     }
+    if (updateFlocks(dt)) busy = true;
     // the finale's sprays
     if (st.spray >= 0) {
       st.spray += dt; const u = st.spray, env = sstep(0, 0.25, u) * (1 - sstep(2.6, 3.4, u)), night = st.night > 0.5;
@@ -417,21 +456,23 @@ function buildShow(ctx, S, frames, parts, lamps, st) {
     }
     return busy;
   };
-  const kill = () => { for (const B of bursts) { B.age = -1; B.g.visible = false; B.trail.visible = false; B.refl.material.opacity = 0; B.head.material.opacity = 0; } st.spray = -1; for (const bg of barges) bg.fan.visible = false; for (const side of SIDES) lights[side].intensity = 0; };
+  const kill = () => { for (const fl of flocks) { fl.age = -1; for (const b of fl.birds) b.g.visible = false; } for (const B of bursts) { B.age = -1; B.g.visible = false; B.trail.visible = false; B.refl.material.opacity = 0; B.head.material.opacity = 0; } st.spray = -1; for (const bg of barges) bg.fan.visible = false; for (const side of SIDES) lights[side].intensity = 0; };
   // at rest (the book just opened, or reduced motion) the night sky keeps a few bursts standing open, still
   const rest = (S.rest || [0, 1, 2]).map((i) => bursts[i]).filter(Boolean);
   const holdRest = () => { for (const B of rest) { fire(B); B.age = B.T.rise + B.T.bloom + 0.3; B.held = true; } };
   const dropRest = () => { for (const B of bursts) if (B.held) { B.held = false; B.age = -1; B.g.visible = false; B.refl.material.opacity = 0; B.glow.material.opacity = 0; } };
   const idle = (side) => bursts.filter((B) => B.age < 0 && (!side || B.side === side));
   const fromBarge = (bg) => {
+    if (st.night <= 0.5) { launchFlock(bg.side, bg.x); return; }
     const own = bursts.filter((B) => B.side === bg.side); if (!own.length) return;
     const free = own.filter((B) => B.age < 0), B = free.length ? free[bg.next++ % free.length] : own.sort((p, q) => q.age - p.age)[0];
     fire(B);
   };
   const finale = () => {
+    st.spray = 0;
+    if (st.night <= 0.5) { for (const bg of barges) launchFlock(bg.side, bg.x); return; } // noon: every gull goes up, the fireboats spray
     const order = bursts.map((B, i) => [B, hash(i, 21)]).sort((p, q) => p[1] - q[1]);
     order.forEach(([B], j) => fire(B, j * 0.11, true));
-    st.spray = 0;
   };
   return { bursts, barges, fire, update, kill, idle, fromBarge, finale, holdRest, dropRest };
 }
@@ -465,7 +506,7 @@ function buildBridge(ctx, Bd, frames, parts, lamps, st) {
       for (let i = 0; i < lv.length - 1; i++) { if (i === 1) continue; ts.push(strip(c - 0.015, lv[i], c + 0.015, lv[i + 1], 0.003), strip(c + 0.015, lv[i], c - 0.015, lv[i + 1], 0.003)); }
       ts.push(rect(c - 0.025, H - 0.008, c + 0.025, H + 0.005));
       const pier = card(rect(c - 0.032, 0, c + 0.032, 0.03), { color: C.concrete, depth: 0.006, curveSegments: 1 }); pier.position.z = 0.004; g.add(pier);
-      const bc = glowSprite('#FF4A3A', 0.032); bc.position.set(c, H + 0.014, 0.008); g.add(bc); beacons.push(bc);
+      const bc = glowSprite('#FF4A3A', 0.032); bc.position.set(c, H + 0.014, 0.008); g.add(bc); beacons.push(bc); ctx.beacons.push(bc);
     }
     const tw = card(ts, { color: C.steel, edgeColor: C.steelDark, depth: 0.005, curveSegments: 1 }); tw.position.z = 0.002; g.add(tw);
     // the centre anchorage on the crease, and the abutment at the far end
@@ -495,6 +536,35 @@ function buildBridge(ctx, Bd, frames, parts, lamps, st) {
     ledPts.push({ pts: mk(lp, 0.012, '#F4F6FF'), lx });
     // traffic: cars ride the top deck in two lanes, out of sight inside the anchorage and the abutment
     mergeStatic(g);
+  }
+  let ferry = null;
+  if (Bd.ferry !== false) {
+    const F = { range: Bd.ferry?.range || [0.16, 0.74], z: Bd.ferry?.z ?? 0.075, speed: Bd.ferry?.speed ?? 0.05 }, side = F.range[0] < 0 ? 'left' : 'right';
+    const L = 0.12, box = [-L / 2 - 0.002, 0, L / 2 + 0.006, 0.05];
+    const hullPts = [[-L / 2, 0.004], [L / 2 - 0.006, 0.004], [L / 2 + 0.006, 0.018], [-L / 2 - 0.002, 0.018]];
+    const upper = [[-L / 2 + 0.008, 0.018], [L / 2 - 0.006, 0.018], [L / 2 - 0.012, 0.03], [-L / 2 + 0.012, 0.03]];
+    const top = [[-L / 2 + 0.03, 0.03], [L / 2 - 0.022, 0.03], [L / 2 - 0.026, 0.04], [-L / 2 + 0.034, 0.04]];
+    const winds = (g, lit) => {
+      for (let x = -L / 2 + 0.006; x < L / 2 - 0.01; x += 0.0075) g.fillRect(x, 0.011, 0.0045, 0.004);
+      for (let x = -L / 2 + 0.014; x < L / 2 - 0.014; x += 0.0072) g.fillRect(x, 0.022, 0.0042, 0.0045);
+      g.fillRect(-L / 2 + 0.036, 0.033, 0.022, 0.004);
+    };
+    const tex = printTexture(box, (g) => { g.fillStyle = '#F4F2EC'; g.fillRect(box[0], 0, box[2] - box[0], 0.05); g.fillStyle = pal.ferryBand || '#2F4E86'; g.fillRect(box[0], 0.004, box[2] - box[0], 0.0045); g.fillStyle = '#3A4654'; winds(g); }, 6000, 1024);
+    const glow = printTexture(box, (g) => { g.fillStyle = '#000'; g.fillRect(box[0], 0, box[2] - box[0], 0.05); g.fillStyle = '#FFDCA0'; winds(g); }, 3000, 512);
+    const fm = paperMaterial('#fff', { map: tex, emissiveMap: glow, emissive: '#ffffff', noCache: true });
+    const grp = new THREE.Group();
+    grp.add(card([polyShape(hullPts), polyShape(upper), polyShape(top)], { material: fm, edgeColor: '#E6E2D8', depth: 0.006, uvBox: box, curveSegments: 1 }));
+    const stack = card(rect(-0.006, 0.038, 0.002, 0.047), { color: pal.ferryBand || '#2F4E86', depth: 0.004, curveSegments: 1 }); stack.position.z = -0.001; grp.add(stack);
+    const mast = card(rect(0.018, 0.038, 0.0195, 0.056), { color: '#2B2E33', depth: 0.0015, curveSegments: 1 }); grp.add(mast);
+    const lights = [glowSprite('#FFF3D6', 0.022), glowSprite('#FFD8A0', 0.1), glowSprite('#FF4A3A', 0.016), glowSprite('#58E08A', 0.016)];
+    lights[0].position.set(0.019, 0.058, 0.004); lights[1].position.set(0, 0.022, 0.006); lights[2].position.set(-L / 2 + 0.004, 0.02, 0.006); lights[3].position.set(L / 2, 0.02, 0.006);
+    for (const l of lights) grp.add(l);
+    const flip = new THREE.Group(); flip.add(grp);
+    const holder = new THREE.Group(); holder.add(flip); holder.position.z = F.z; halves[side].add(noAO(holder));
+    const wake = aoStrip(-L / 2, L / 2, 0.02, 0.25); holder.add(wake);
+    const refl = pagePool('#FFD8A0', 0, 0.09, F.z + 0.005, F.z + 0.09); halves[side].add(refl);
+    ferry = { F, holder, flip, refl, lights, fm, x: F.range[0], prev: F.range[0] };
+    lamps.push((k) => { fm.emissiveIntensity = 1.3 * k; lights.forEach((l, i) => { l.material.opacity = (i === 1 ? 0.45 : 0.95) * k; }); refl.material.opacity = 0.35 * k; });
   }
   const CAR_COLS = pal.cars || ['#C8473C', '#EDE8DC', '#3E5F8A', '#D9B44A', '#5E6B63', '#B9BFC6', '#7A4E7E', '#E07B39'];
   const nCars = Bd.cars ?? 8, Emin = Math.min(...Bd.reach), speed = Bd.speed ?? 0.05;
@@ -526,7 +596,6 @@ function buildBridge(ctx, Bd, frames, parts, lamps, st) {
   };
   placeCars();
   lamps.push((k) => {
-    for (const b of beacons) b.material.opacity = 0.95 * k;
     for (const c of cars) for (const side of SIDES) { c.meshes[side].head.material.opacity = 0.95 * k; c.meshes[side].tail.material.opacity = 0.9 * k; }
     for (const p of cableLights) p.material.opacity = 0.95 * k;
     for (const l of ledPts) l.pts.material.opacity = k;
@@ -537,6 +606,13 @@ function buildBridge(ctx, Bd, frames, parts, lamps, st) {
     tick(t, dt, loops) {
       if (loops) st.bridgeT += dt;
       placeCars();
+      if (ferry) {
+        const { F } = ferry, mid = (F.range[0] + F.range[1]) / 2, amp = (F.range[1] - F.range[0]) / 2;
+        const x = mid + amp * Math.sin((st.bridgeT * F.speed) / amp + 2.2);
+        const dir = x >= ferry.x ? 1 : -1; ferry.x = x;
+        ferry.holder.position.x = x; ferry.flip.scale.x = dir; ferry.refl.position.x = x + Math.sin(TILT) * 0.04 * (x < 0 ? -1 : 1);
+        ferry.holder.position.y = 0.0015 * Math.sin(t * 1.3);
+      }
       if (st.night > 0.02) {
         for (const l of ledPts) {
           const col = l.pts.geometry.attributes.color, a = col.array;
@@ -606,6 +682,24 @@ function buildCrowd(ctx, Cw, frames, parts, lamps, st) {
     sh.push(rect(0, 0.06, dir * E, 0.066), rect(0, 0.034, dir * E, 0.038));
     stat[side].add(card(sh, { color: pal.rail || '#3A4750', depth: 0.003, curveSegments: 1 }));
   }
+  // string lights draped along the railing, post to post
+  const bulbMat = paperMaterial(pal.bulb || '#F3E3BF', { noCache: true }); bulbMat.emissive.set(pal.bulbGlow || '#FFD08A');
+  const glowPts = [];
+  for (const side of SIDES) {
+    const dir = side === 'left' ? -1 : 1, E = (side === 'left' ? RL : RR) - 0.01, wire = [], bulbs = [], pts = [];
+    const span = 0.12, top = 0.072, sag = 0.014;
+    for (let a = 0.01; a + 0.02 < E; a += span) {
+      const b = Math.min(E, a + span), n = 12;
+      for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, y = (t) => top - 4 * sag * t * (1 - t); wire.push(strip(dir * (a + (b - a) * t0), y(t0), dir * (a + (b - a) * t1), y(t1), 0.0012)); }
+      for (let i = 1; i < 6; i++) { const t0 = i / 6, x = dir * (a + (b - a) * t0), y = top - 4 * sag * t0 * (1 - t0) - 0.004; bulbs.push(ellipse(x, y, 0.0028, 0.0036)); pts.push(x, y, 0.009); }
+    }
+    const w = card(wire, { color: pal.wire || '#3B342E', depth: 0.0012, bevel: 0.0002, curveSegments: 1 }); w.position.z = 0.006; stat[side].add(w);
+    const bl = card(bulbs, { material: bulbMat, edgeMaterial: bulbMat, depth: 0.003, curveSegments: 6 }); bl.position.z = 0.007; halves[side].add(bl);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const pm = new THREE.PointsMaterial({ size: 0.03, map: glowTexture(), color: pal.bulbGlow || '#FFD08A', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const P = new THREE.Points(geo, pm); P.renderOrder = 4; halves[side].add(P); glowPts.push(pm);
+  }
+  lamps.push((k) => { bulbMat.emissiveIntensity = 1.4 * k; for (const m of glowPts) m.opacity = 0.85 * k; });
   // lamp posts with a glowing head and a pool on the walk
   const lampGlows = [], pools = [], heads = [];
   for (const l of Cw.lamps) {
@@ -655,7 +749,7 @@ function buildCrowd(ctx, Cw, frames, parts, lamps, st) {
     lamps.push((k) => { faceMat.emissiveIntensity = 0.75 * k; glow.material.opacity = 0.55 * k; });
     const ao = aoStrip(c.x - 0.03, c.x + 0.03, 0.03, 0.3); ao.position.z = clock.z; halves[side].add(ao);
   }
-  lamps.push((k) => { for (const gl of lampGlows) gl.material.opacity = 0.9 * k; for (const p of pools) p.material.opacity = 0.42 * k; for (const m of heads) m.emissiveIntensity = 1.2 * k; });
+  lamps.push((k) => { for (const gl of lampGlows) gl.material.opacity = 0.9 * k; for (const p of pools) p.material.opacity = 0.62 * k; for (const m of heads) m.emissiveIntensity = 1.2 * k; });
   // the people
   const people = Cw.people.map((p, i) => {
     const me = p.me ? (pal.figure || {}) : {};
@@ -691,6 +785,7 @@ function buildCrowd(ctx, Cw, frames, parts, lamps, st) {
 export function fireworks(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), P = plan(s);
   TILT = theta - Math.PI / 2;
+  ctx.beacons = [];
   const parts = [], lamps = [], st = { night: 0, loops: true, open: false, fired: 0, spray: -1, cheerUntil: -9, cheerFrom: -9 };
   const frames = {};
   for (const name of ['city', 'show', 'bridge', 'crowd']) if (P[name]) frames[name] = layerFrames(P[name].x0, theta, gamma);
@@ -708,12 +803,14 @@ export function fireworks(ctx, s) {
   ctx.lamp((k) => { st.night = k; for (const f of lamps) f(k); restCheck(); });
 
   // the countdown: a pull-tab at the reader's edge; the clock's second hand ticks from ten to twelve
-  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || pal.tab || '#C8392F', backTime: s.tab?.backTime ?? 1.4 });
+  // the tab always springs back; every pull (or a tap on the clock) plays the countdown from the start. After the
+  // finale the clock holds twelve a few seconds while the tab returns, then the hand goes back on its own.
+  let tNow = 0, armed = true, auto = null, nextAuto = 0, wasLoops = false, twelveUntil = -1;
+  const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || pal.tab || '#C8392F', backTime: s.tab?.backTime ?? 1.4, springBack: true, onBegin: () => { armed = true; auto = null; twelveUntil = -1; } });
   parts.push(tab.part);
-  let tNow = 0, holdUntil = -1, armed = true, auto = null, nextAuto = 0, wasLoops = false;
   const R = rng(s.seed ?? 31);
-  const finale = () => { show.finale(); st.cheerFrom = tNow; st.cheerUntil = tNow + 4.2; holdUntil = tNow + 4.5; armed = false; };
-  const countdown = () => { if (auto || !armed) return; auto = { n: Math.min(9, Math.floor(tab.k * 10 + 1e-6)), next: tNow + 0.2 }; };
+  const finale = () => { show.finale(); st.cheerFrom = tNow; st.cheerUntil = tNow + 4.2; twelveUntil = tNow + 4.5; armed = false; st.finales = (st.finales || 0) + 1; };
+  const countdown = () => { if (auto || tab.pulling) return; armed = true; twelveUntil = -1; auto = { n: 0, next: tNow + 0.35 }; };
   const steps = () => Math.min(10, Math.floor(tab.k * 10 + 1e-6));
 
   const pokes = [], proxies = [...tab.proxies];
@@ -724,16 +821,16 @@ export function fireworks(ctx, s) {
   return {
     parts, pokes, proxies,
     drag: tab.drag, nudge: () => tab.nudge(),
-    actions: { countdown, finale, fire(i = 0) { const B = show.bursts[i % show.bursts.length]; if (B) show.fire(B); }, barge(i = 0) { show.fromBarge(show.barges[i % show.barges.length]); } },
+    actions: { countdown, finale, finales: () => st.finales || 0, fire(i = 0) { const B = show.bursts[i % show.bursts.length]; if (B) show.fire(B); }, barge(i = 0) { show.fromBarge(show.barges[i % show.barges.length]); } },
     tick(t, dt, loops) {
       tNow = t; st.loops = loops; st.t = t; st.ticked = true;
       if (auto && t >= auto.next) { auto.n++; auto.next = t + 0.5; if (auto.n >= 10) { auto.n = 10; } }
       if (auto) tab.set(auto.n / 10);
-      if (t < holdUntil && !tab.pulling) tab.set(1);
       const tabBusy = tab.tick(Math.min(dt, 0.05));
-      const n = steps();
-      if (n >= 10 && armed) { finale(); auto = null; }
-      if (tab.k < 0.25 && t > holdUntil && !auto) armed = true;
+      const raw = steps();
+      if (raw >= 10 && armed) { finale(); auto = null; }
+      if (!tab.pulling && !auto && tab.k < 0.25) armed = true;
+      const n = tab.pulling || auto ? raw : t < twelveUntil ? 10 : raw;
       // the clock: the second hand snaps to each tick with a little overshoot; minute and hour reach twelve at the end
       const c = crowd?.clock;
       if (c) {
@@ -750,8 +847,9 @@ export function fireworks(ctx, s) {
       if (loops && st.night > 0.5 && t >= nextAuto) { const free = show.idle(); if (free.length) show.fire(free[Math.floor(R() * free.length)]); nextAuto = t + 0.75 + R() * 0.9; }
       const busy = show.update(Math.min(dt, 0.05));
       bridge?.tick(t, dt, loops);
+      ctx.beacons.forEach((b, i) => { b.material.opacity = st.night * (loops ? 0.4 + 0.6 * sstep(0.2, 0.9, 0.5 + 0.5 * Math.sin(t * 2.1 + i * 1.7)) : 0.9); });
       crowd?.poseArms(t, loops);
-      return busy || tabBusy || loops || auto || (c && Math.abs(c.secV) > 1e-3) ? 'fast' : st.anyHeld ? 'slow' : false;
+      return busy || tabBusy || loops || auto || t < twelveUntil || (c && Math.abs(c.secV) > 1e-3) ? 'fast' : st.anyHeld ? 'slow' : false;
     },
     dynamic(sp) { const was = st.open; st.open = sp.phi >= Math.PI - 0.05; if (!st.open) { show.kill(); restShown = false; st.ticked = false; } else if (!was) restCheck(); },
     mount: {
