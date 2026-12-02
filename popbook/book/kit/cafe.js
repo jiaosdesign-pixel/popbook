@@ -10,7 +10,7 @@
 //                   behind the wall
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture, roundRect } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { makeFrontFigure, mergeStatic, rng, ellipse, capsule } from './filoli.js';
 import { makePullTab } from './panorama2.js';
@@ -198,6 +198,7 @@ export function shopFront(ctx, s) {
   const glow = glowSprite('#ffcf8a', 0.18); glow.position.set(dm, doorH * 0.55, -0.02); halves.right.add(glow);
   const layers = [{ x0: s.x0, frames }];
   const poolMats = [];
+  let bookOpen = 1; // how far the book is open, for the light on the sidewalk (dynamic)
   const pool = (side, sv, w, d) => {
     const page = side === 'left' ? 'far' : 'near', sg = page === 'near' ? 1 : -1;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: glowTexture(), color: new THREE.Color(pal.lamp || '#FFD08A'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -245,12 +246,13 @@ export function shopFront(ctx, s) {
     // she lifts her cup as the door opens, and on her own now and then; at rest it stays at her shoulder
     fig.fore.rotation.z = -0.35 + 0.5 * k;
     glow.material.opacity = 0.75 * lamps * (0.35 + 0.65 * open);
-    for (const m of poolMats) m.opacity = 0.42 * lamps;
+    for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen;
   };
   ctx.lamp((k) => { lamps = k; mat.emissiveIntensity = 1.35 * k; roomMat.emissiveIntensity = 0.25 + 1.2 * k; for (const w of wisps) w.wm.emissiveIntensity = 0.3 * k; place(); });
   place();
   return {
     parts, targets: [...wallTargets, ...doorTargets],
+    dynamic(sp) { bookOpen = pageLight(sp); for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen; }, // light on the page goes out with the book
     proxies: tab.proxies, drag: tab.drag, nudge: () => tab.nudge(),
     pokes: [{ targets: doorTargets, run() { tab.set(1); }, hover() {} }],
     actions: { open(k = 1) { tab.set(k); place(); } },

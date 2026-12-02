@@ -19,7 +19,7 @@ import { card, polyShape, printTexture, paperMaterial, glowSprite, aoStrip, roun
 import { Thread } from '../engine/mech.js';
 import { paperBox } from './bridge.js';
 import { makeFrontFigure, mergeStatic, makePumpkin, makeJack, rng } from './filoli.js';
-import { slotLimit, hop, sstep } from '../engine/motion.js';
+import { slotLimit, hop, sstep, pageLight } from '../engine/motion.js';
 
 const deg = Math.PI / 180;
 export function vAngles(s, book = {}) {
@@ -702,10 +702,14 @@ function dialCover(pal, cv, r, sgn, by) {
   // of the scene's own far paper (a navy hill on a night bay) instead of keeping its day colour under the moon
   const nightCol = P(c.night, null), tint = nightCol ? new THREE.Color(nightCol) : null, b0 = new THREE.Color(body);
   if (tint) tint.setRGB(tint.r / Math.max(b0.r, 1e-3), tint.g / Math.max(b0.g, 1e-3), tint.b / Math.max(b0.b, 1e-3));
+  // the bulbs' glows are camera-facing sprites a few times wider than the gap under a shut cover: they go out with the
+  // book (open, from pageLight), or they show through the board as half discs
+  let lampK = 0, lid = 1;
+  const light = () => { bulbMat.emissiveIntensity = 1.9 * lampK * lid; for (const gl of glows) { gl.material.opacity = 0.65 * lampK * lid; gl.visible = lampK * lid > 0.005; } };
   return { group, mesh, lamp(k) {
-    bulbMat.emissiveIntensity = 1.9 * k; for (const gl of glows) gl.material.opacity = 0.65 * k;
+    lampK = k; light();
     if (tint) mat.color.setRGB(1 + (tint.r - 1) * k, 1 + (tint.g - 1) * k, 1 + (tint.b - 1) * k);
-  } };
+  }, open(k) { if (k !== lid) { lid = k; light(); } } };
 }
 function dialDeclare(s, book) {
   const { theta, gamma } = vAngles(s, book);
@@ -783,6 +787,7 @@ export function skyDial(ctx, s) {
       set(k, isHeld) { if (!held && !isHeld) set(k * Math.PI); },
     },
     setLight(L) { lamps = L.lamps; show(); },
+    dynamic: cover ? (sp) => cover.open(pageLight(sp)) : undefined, // the cover's bulbs go out with the book
     proxies: [{ mesh: proxyHolder, size: r * 2 }],
     nudge() { if (!held) { nudge = 0; peekDir = phi > Math.PI / 2 ? -1 : 1; } },
     tick(t, dt) {

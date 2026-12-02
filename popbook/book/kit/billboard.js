@@ -20,7 +20,7 @@
 //               true` makes a board a lit screen: neutral light of its own, no lamps or catwalk unless asked.
 import * as THREE from 'three';
 import { card, polyShape, paperMaterial, aoStrip, glowSprite } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic } from './filoli.js';
 import { makePullTab } from './panorama2.js';
@@ -443,11 +443,14 @@ export function billboard(ctx, s) {
   } }) : null;
   if (tab) parts.push(tab.part);
   parts.push(...extras);
+  let lampK = 0, lid = 1;
+  const lightPools = () => { for (const [m, a] of pools) { m.material.opacity = a * lampK * lid; m.visible = lampK > 0.01; } };
   ctx.lamp((k) => {
+    lampK = k;
     for (const [m, l, d] of faceMats) m.emissiveIntensity = d * (1 - k) + l * k; // printed vinyl reads bright by day; lamps light it at night
     for (const m of lampMats) m.emissiveIntensity = 2.2 * k;
     for (const gs of glows) { gs.material.opacity = 0.85 * k; gs.visible = k > 0.01; }
-    for (const [m, a] of pools) { m.material.opacity = a * k; m.visible = k > 0.01; }
+    lightPools();
   });
 
   // a tap: the face showing runs its moves; with nothing to move it turns (or, with the drag, leans as a hint)
@@ -460,6 +463,7 @@ export function billboard(ctx, s) {
   const flip = () => { for (const bd of playable) if (!bd.anim) { bd.dir = 1; bd.anim = { from: bd.p, to: 1 }; } };
   return {
     parts, targets,
+    dynamic: pools.length ? (sp) => { lid = pageLight(sp); lightPools(); } : undefined, // the spotlights' pools go out as the boards fold down
     proxies: [...tappable.map((bd) => ({ mesh: bd.ph, size: Math.min(bd.P.z - bd.P.a, bd.P.y1 - bd.P.y0) })), ...(tab ? tab.proxies : [])],
     // with the drag, the pointer's taps arrive through the drag (a press that never moved); this poke is the keys' Enter
     pokes: drag

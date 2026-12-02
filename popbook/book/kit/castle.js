@@ -7,7 +7,7 @@
 //            segments on hinges). At night the windows are lit and the walls glow softly, or, with `uplight`, are floodlit from below.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { splitAtCrease, makePullTab } from './panorama2.js';
 import { mergeStatic, rng } from './filoli.js';
@@ -345,14 +345,14 @@ export function castle(ctx, s) {
   // the pull-tab: up goes the portcullis, then the gate swings open
   const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || C.flag, backTime: 1.2 });
   parts.push(tab.part);
-  const st = { lamps: 0, spark: -1, gust: 0, hover: 0 };
+  const st = { lamps: 0, spark: -1, gust: 0, hover: 0, open: 1 };
   const place = () => {
     const k = tab.k, up = sstep(0, 0.6, k), open = sstep(0.45, 1, k);
     for (const pc of portcullis) pc.position.y = up * (P.gateH + 0.006);
     for (const { leaf, sg } of leaves) leaf.rotation.y = sg * -open * (s.swing ?? 1.25);
     glow.material.opacity = (0.25 + 0.75 * st.lamps) * (0.15 + 0.85 * open) * 0.8;
     if (courtMat) courtMat.emissiveIntensity = 0.15 + 0.9 * st.lamps;
-    pool.material.opacity = 0.4 * st.lamps;
+    pool.material.opacity = 0.4 * st.lamps * st.open;
     // windows: lit at night; a tap runs a wave of light through them, bucket by bucket
     for (let i = 0; i < N; i++) {
       const e = st.spark < 0 ? 0 : sstep(i * 0.22, i * 0.22 + 0.18, st.spark) * (1 - sstep(i * 0.22 + 1.6, i * 0.22 + 2.4, st.spark));
@@ -374,6 +374,7 @@ export function castle(ctx, s) {
   const tap = () => { st.spark = 0; st.gust = 1; };
   return {
     parts, targets,
+    dynamic(sp) { st.open = pageLight(sp); pool.material.opacity = 0.4 * st.lamps * st.open; }, // the gate's light on the page goes out with the book
     proxies: tab.proxies, drag: tab.drag, nudge: () => tab.nudge(),
     pokes: [{ targets, run: tap, hover(on) { st.hover = on ? 1 : 0; place(); } }],
     actions: { open(k = 1) { tab.set(k); place(); }, sparkle: tap },

@@ -19,7 +19,7 @@ import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glow
 import { Spread, Thread } from '../engine/mech.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glowTexture as glowTextureFn } from '../engine/paper.js';
-import { slotLimit, sstep, hop } from '../engine/motion.js';
+import { slotLimit, sstep, hop, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { estate, pumpkinArch, makeFrontFigure, mergeStatic, makePumpkin, makeJack, rng, ellipse, capsule, grassStrokes } from './filoli.js';
 import { farShore, shoreRocks, shrubBank, trailPost, trailLamps, makeCyclist } from './baytrail.js';
@@ -169,8 +169,11 @@ export function vfoldWrap(ctx, s) {
   }
   layers.sort((a, b) => b.x0 - a.x0);
   // light pools on the page in front of lamps (light, not paper): placed where the lamp's foot meets its page
+  let poolDynamic = null;
   if (s.pools?.length) {
     const mats = [];
+    let lampK = 0, lid = 1;
+    const lightPools = () => { for (const mt of mats) mt.opacity = (s.poolStrength ?? 0.45) * lampK * lid; };
     for (const pl of s.pools) {
       const page = pl.x < 0 ? 'far' : 'near', sv = Math.abs(pl.x), sg = page === 'near' ? 1 : -1;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pl.w ?? 0.28, pl.d ?? 0.22), new THREE.MeshBasicMaterial({ map: glowTextureFn(), color: new THREE.Color(ctx.palette.lamp || '#FFD08A'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -179,10 +182,12 @@ export function vfoldWrap(ctx, s) {
       const g = new THREE.Group(); g.add(mesh); mats.push(mesh.material);
       parts.push({ obj: g, noFit: true, frame: (sp, m) => sp.pageFrame(page, m) });
     }
-    ctx.lamp((k) => { for (const mt of mats) mt.opacity = (s.poolStrength ?? 0.45) * k; });
+    ctx.lamp((k) => { lampK = k; lightPools(); });
+    poolDynamic = (sp) => { lid = pageLight(sp); lightPools(); }; // light on the page goes out with the book
   }
+  const dynamic = built.dynamic && poolDynamic ? (sp) => { built.dynamic(sp); poolDynamic(sp); } : built.dynamic || poolDynamic || undefined;
   return {
-    parts, targets: built.targets, tick: built.tick, setLight: built.setLight, pokes: built.pokes, dynamic: built.dynamic,
+    parts, targets: built.targets, tick: built.tick, setLight: built.setLight, pokes: built.pokes, dynamic,
     mount: { layers, frames: layers[0]?.frames, theta, gamma },
   };
 }
@@ -296,18 +301,19 @@ export function layerRider(ctx, s) {
   const blob = aoStrip(-0.07, 0.07, 0.025, 0.35); slide.add(blob);
   const tab = s.tab ? makePullTab(ctx, { ...s.tab, page: s.tab.page || (side === 'left' ? 'far' : 'near'), springBack: false, color: s.tab.color || pal.bike?.frame }) : null;
   const run = hi - lo - 0.08, speed = s.speed ?? 0.04;
-  const st = { p: (s.at ?? 0.3) * 2 * run, x: lo + 0.04, dir: 1, dist: 0, ring: 9, lamps: 0, taken: false };
+  const st = { p: (s.at ?? 0.3) * 2 * run, x: lo + 0.04, dir: 1, dist: 0, ring: 9, lamps: 0, taken: false, open: 1 };
   const placeAt = (p) => { p = ((p % (2 * run)) + 2 * run) % (2 * run); const fwd = p < run; st.x = lo + 0.04 + (fwd ? p : 2 * run - p); st.dir = fwd ? 1 : -1; };
   placeAt(st.p);
   const apply = () => { slide.position.x = st.x; flip.rotation.y = st.dir > 0 ? 0 : Math.PI; flip.position.z = st.dir > 0 ? 0 : 0.004; };
   apply();
-  ctx.lamp((v) => { st.lamps = v; cy.lights.head1.material.opacity = 0.95 * v; cy.lights.tailL.material.opacity = 0.8 * v; cy.lights.beam.material.opacity = 0.3 * v; });
+  ctx.lamp((v) => { st.lamps = v; cy.lights.head1.material.opacity = 0.95 * v; cy.lights.tailL.material.opacity = 0.8 * v; cy.lights.beam.material.opacity = 0.3 * v * st.open; });
   const targets = [proxy]; cy.root.traverse((m) => { if (m.isMesh && m.userData.aoBase == null) targets.push(m); });
   const ring = () => { if (st.ring > 0.9) st.ring = 0; };
   const parts = [halfPart(holder, frames, side)];
   if (tab) parts.push(tab.part);
   return {
     parts, targets,
+    dynamic(sp) { st.open = pageLight(sp); cy.lights.beam.material.opacity = 0.3 * st.lamps * st.open; }, // the headlight's beam on the ground goes out with the book
     pokes: [{ targets, run: ring, hover: (on) => { slide.position.z = on ? 0.003 : 0; } }],
     proxies: [{ mesh: ph, size: 0.12 }, ...(tab ? tab.proxies : [])],
     drag: tab ? tab.drag : undefined,

@@ -8,7 +8,7 @@
 //             real carrier's mark.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, roundRect } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic, ellipse } from './filoli.js';
 import { makePullTab } from './panorama2.js';
@@ -289,11 +289,16 @@ export function mailbox(ctx, s) {
     cardG.rotation.x = -0.12 * rise;
     cover.rotation.y = -2.5 * unfold;
     flag.rotation.z = -Math.PI / 2 * (1 - st.flag);
-    const Lt = tk.lights, k = st.lamps;
+    lights();
+  };
+  // night lights, times how far the book is open (pageLight): out under a shut or closing cover
+  let lid = 1;
+  const lights = () => {
+    const Lt = tk.lights, k = st.lamps * lid;
     Lt.head.material.opacity = k; Lt.beam.material.opacity = 0.5 * k; Lt.tail.material.opacity = 0.9 * k; Lt.cabGlow.material.opacity = 0.55 * k;
     for (const m of Lt.markers) m.material.opacity = 0.85 * k;
     for (const gl of lanternGlows) gl.material.opacity = 0.9 * k;
-    if (lanternMat) lanternMat.emissiveIntensity = 2.2 * k;
+    if (lanternMat) { lanternMat.emissiveIntensity = 2.2 * k; lanternMat.visible = lid > 0.005; }
   };
   ctx.lamp((k) => { st.lamps = k; place(); });
   place();
@@ -306,6 +311,7 @@ export function mailbox(ctx, s) {
   const honk = () => { if (st.hop > 0.7) st.hop = 0; };
   return {
     parts, targets: [...flagTargets, ...boxTargets, ...truckTargets],
+    dynamic(sp) { const l = pageLight(sp); if (l !== lid) { lid = l; lights(); } },
     proxies: [{ mesh: bph, size: 0.1 }, { mesh: fph, size: 0.06 }, { mesh: tph, size: 0.14 }, ...tab.proxies],
     drag: tab.drag, nudge: () => tab.nudge(),
     pokes: [
