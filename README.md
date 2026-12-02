@@ -41,9 +41,13 @@ A whole book at once (a holiday, a trip) works too: your agent builds the pages 
 | `popbook/SKILL.md` | the instructions your agent follows |
 | `popbook/references/kit.md` | every paper piece, its parameters, and the fold-flat rules |
 | `popbook/examples/` | worked examples: five scenes from my own book (my words and dates taken out), and the five pages of Lights Up, a holiday book across December, with its captions |
-| `popbook/scripts/` | `new.mjs` starts a page, `build.mjs` makes the one HTML file, `check.mjs` tests it in a headless browser, `photo.py` reads a photo's date and colours |
+| `popbook/scripts/` | `new.mjs` starts a page, `build.mjs` makes the one HTML file, `check.mjs` tests it in a headless browser (open, then shut), `photo.py` reads a photo's date and colours |
 | `popbook/book/` | the pop-up engine (three.js) |
 | `popbook/vendor/`, `popbook/fonts/` | three.js and the two typefaces, with their licences |
+
+## What's new
+
+- **Dec 2, 2026:** the book closes the way a real one does. Every layer folds flat inside the covers, the lights on a page go out as the cover comes down, and `check.mjs` now closes the book after its shots: anything left standing or still glowing fails the check.
 
 ## Credits
 
