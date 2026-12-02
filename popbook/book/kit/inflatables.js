@@ -21,7 +21,7 @@
 //                 in the wind once they are up.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowTexture, roundRect } from '../engine/paper.js';
-import { sstep, hop } from '../engine/motion.js';
+import { sstep, hop, popDepth } from '../engine/motion.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic, ellipse, rng, capsule } from './filoli.js';
@@ -32,7 +32,9 @@ function layerFrames(x0, theta, gamma) {
   let sp0 = null, phi0 = null;
   return (sp) => { if (sp !== sp0 || sp.phi !== phi0) { sp.vlayer(x0, theta, gamma, f); sp0 = sp; phi0 = sp.phi; } return f; };
 }
-const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]), ...extra });
+// a half of a V-fold layer; its depth (spacers, boxes, things set off the paper) folds flat with the book (popDepth)
+const squashZ = new THREE.Matrix4();
+const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]).multiply(squashZ.makeScale(1, 1, popDepth(sp))), ...extra });
 const noAO = (obj) => { obj.traverse((m) => { if (m.isMesh) m.userData.noAO = true; }); return obj; };
 const rect = (x0, y0, x1, y1) => polyShape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 const TAN15 = Math.tan(15 * Math.PI / 180);

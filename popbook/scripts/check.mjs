@@ -5,7 +5,10 @@
 //   - the book starts and no page was skipped for errors (the engine's validator runs in the page)
 //   - two things to play with besides the sky dial: one the reader taps, one they drag
 //   - one living loop: something that moves on its own by day, measured from where each piece is at three instants
-// and saves four shots (phone and desktop, day and night) plus card.png (phone day | night side by side).
+//   - the shut book holds everything: after the desktop shots it closes the book and measures every piece's paper and
+//     lit glows against the covers (window.__book.debugShut()); a spacer, a box or a light left standing fails it
+// and saves four shots (phone and desktop, day and night), card.png (phone day | night side by side), and the shut
+// book by day and night (desktop-day-shut.png, desktop-night-shut.png).
 // Look at the shots yourself, night first: glow, lamps and windows only show their mistakes at night.
 // Needs Playwright: `npm i playwright` somewhere, then PLAYWRIGHT_PATH=/that/node_modules/playwright/index.mjs if Node
 // cannot find it. It uses the installed Chrome, else Playwright's own Chromium (`npx playwright install chromium`).
@@ -35,6 +38,7 @@ try { browser = await chromium.launch({ channel: 'chrome', args: launchArgs }); 
 const url = pathToFileURL(path.resolve(file)).href;
 const problems = [];
 let play = null, alive = null, meta = null;
+const shut = {}; // theme -> { pieceId: how far out }
 for (const theme of ['night', 'day']) for (const phone of [true, false]) {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 860 }, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone });
   const p = await ctx.newPage();
@@ -80,6 +84,14 @@ for (const theme of ['night', 'day']) for (const phone of [true, false]) {
   const shot = path.join(outDir, `${phone ? 'phone' : 'desktop'}-${theme}.png`);
   await p.screenshot({ path: shot });
   console.log(path.relative(process.cwd(), shot));
+  if (!phone) { // close the book as a reader would, let it settle, then look and measure
+    await p.evaluate(() => window.__book.close());
+    await p.waitForTimeout(2200);
+    const shutShot = path.join(outDir, `desktop-${theme}-shut.png`);
+    await p.screenshot({ path: shutShot });
+    console.log(path.relative(process.cwd(), shutShot));
+    shut[theme] = await p.evaluate(() => window.__book.debugShut?.() ?? null);
+  }
   for (const e of errors) if (!/cancelable=false/.test(e)) problems.push(`${theme} ${phone ? 'phone' : 'desktop'}: ${e}`);
   await ctx.close();
 }
@@ -89,6 +101,12 @@ if (meta) console.log(`page: ${meta.id} (${meta.place || 'no place'}), ${meta.pi
 if (play) {
   console.log(`play: tap ${play.pokes.join(', ') || 'nothing'}; drag ${play.drags.join(', ') || 'nothing'}`);
   if (!play.pokes.length || !play.drags.length) problems.push(`below the bar: one piece to tap and one to drag besides the sky dial (tap ${play.pokes.length}, drag ${play.drags.length})`);
+}
+for (const [theme, out] of Object.entries(shut)) {
+  if (!out) continue;
+  const ids = Object.entries(out).map(([id, d]) => `${id} (${d})`);
+  console.log(`shut, ${theme}: ${ids.join(', ') || 'clean'}`);
+  if (ids.length) problems.push(`shut, ${theme}: ${ids.join(', ')} stand${ids.length > 1 ? '' : 's'} out of the closed book. Fold its depth flat with popDepth(sp) in its half's frame and put its lights out with pageLight(sp) (kit.md, "Writing a new piece"); debugShut({ detail: true }) names the parts`);
 }
 if (alive) {
   console.log(`alive: ${alive.join(', ') || 'nothing moves on its own'}`);

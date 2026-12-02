@@ -1667,6 +1667,42 @@ export async function mountBook(container, opts = {}) {
       }
       return out;
     },
+    // debug: does anything stand out of the shut book? Measures each piece's shown paper and lit glows against the
+    // board stack: nothing may reach past the middle of either cover (closer to its face than that, paper shows through
+    // it, as a truck 2 mm under the front cover's face did). Call it once close() has settled, so every piece's
+    // dynamic and tick have run as a reader would see them; on an open book it poses the spread shut for the measure
+    // (dynamics only) and puts it back. Returns { pieceId: how far out } in world units, {} when the shut book holds
+    // everything; with detail, { pieceId: [what stands out, worst first] }. scripts/check.mjs runs it by day and night.
+    debugShut({ eps = 0.003, detail = false } = {}) {
+      const keep = W.spread.phi, posed = keep > 0.01;
+      if (posed) pose(W, 0);
+      W.group.updateMatrixWorld(true);
+      const toBook = new THREE.Matrix4().copy(W.group.matrixWorld).invert();
+      const hi = W.book.Tf + W.book.ct / 2 + eps, lo = W.book.bottom + W.book.ct / 2 - eps; // mid-cover, in the book's frame
+      const out = {}, b = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3();
+      const lit = (o) => [].concat(o.material || []).some((mt) => mt.visible !== false && (mt.opacity ?? 1) > 0.01);
+      for (const [id, pc] of Object.entries(W.pieces)) {
+        let worst = 0; const what = [];
+        for (const part of pc.parts) part.obj.traverse((o) => {
+          if (!(o.isMesh || o.isSprite) || o.userData.hitProxy || !shown(o) || !lit(o)) return;
+          if (o.isSprite) { // a glow faces the camera: count the bright middle of its quad
+            o.getWorldPosition(c).applyMatrix4(toBook); o.getWorldScale(s); const r = 0.35 * Math.max(s.x, s.y);
+            b.min.set(c.x - r, c.y - r, c.z - r); b.max.set(c.x + r, c.y + r, c.z + r);
+          } else {
+            if (o.isInstancedMesh) { if (!o.boundingBox) o.computeBoundingBox(); b.copy(o.boundingBox); }
+            else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox); }
+            b.applyMatrix4(o.matrixWorld).applyMatrix4(toBook);
+          }
+          const d = Math.max(b.max.y - hi, lo - b.min.y);
+          if (d > 0 && detail) what.push({ out: +d.toFixed(3), kind: o.isSprite ? 'glow' : o.type, name: o.name || undefined, at: [b.min, b.max].map((v) => v.toArray().map((x) => +x.toFixed(3))) });
+          worst = Math.max(worst, d);
+        });
+        if (worst > 0) out[id] = detail ? what.sort((x, y) => y.out - x.out).slice(0, 6) : +worst.toFixed(3);
+      }
+      if (posed) { pose(W, keep); kick(); }
+      if (detail) out._book = [lo, hi].map((x) => +x.toFixed(3));
+      return out;
+    },
     debugPick(x, y, touch = true) { return pick({ clientX: x, clientY: y, pointerType: touch ? 'touch' : 'mouse' })?.kind || null; },
     debugScreen(id, dy = 0.04, ref) {
       const v = new THREE.Vector3();

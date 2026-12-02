@@ -6,6 +6,11 @@ export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // How much of a light lying on a page shows as the book opens, for a piece's dynamic(sp): nothing under a cover still
 // low (to about 35 degrees), all of it well before the spread rests open, so the page at rest looks as it always did.
 export const pageLight = (sp) => sstep(0.3, 0.9, sp.upright);
+// How much of a layer's depth stands out as the book opens: spacers, boxes and anything set off the paper fold flat
+// with it, so the shut book holds them (a car on a spacer, a room box behind a window). For a V-fold half's local z
+// (its normal); exactly 1 well before the spread rests open, so the page at rest is untouched. Never 0 (a flat matrix
+// has no normals).
+export const popDepth = (sp) => Math.max(0.02, sstep(0.3, 0.9, sp.upright));
 
 // A hidden paper belt: position along a visible run of length `run`, followed by a hidden return run.
 // Returns -1 while the item is on the hidden return run. Seamless by construction.

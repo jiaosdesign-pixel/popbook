@@ -13,7 +13,7 @@
 //              needles on the lot side, lawn on the home side.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, popDepth, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic, ellipse, capsule, rng, makeFrontFigure, grassStrokes } from './filoli.js';
 import { makePullTab } from './panorama2.js';
@@ -23,7 +23,9 @@ function layerFrames(x0, theta, gamma) {
   let sp0 = null, phi0 = null;
   return (sp) => { if (sp !== sp0 || sp.phi !== phi0) { sp.vlayer(x0, theta, gamma, f); sp0 = sp; phi0 = sp.phi; } return f; };
 }
-const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]), ...extra });
+// a half of a V-fold layer; its depth (spacers, boxes, things set off the paper) folds flat with the book (popDepth)
+const squashZ = new THREE.Matrix4();
+const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]).multiply(squashZ.makeScale(1, 1, popDepth(sp))), ...extra });
 const noAO = (obj) => { obj.traverse((m) => { if (m.isMesh) m.userData.noAO = true; }); return obj; };
 const rect = (x0, y0, x1, y1) => polyShape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 const hitBox = (w, h, d = 0.03) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); m.userData.hitProxy = true; return m; };
@@ -597,12 +599,13 @@ export function treeLot(ctx, s) {
 
   // ---- state
   const startX = p.lo + 0.17 * p.sc, endX = p.hi - 0.19 * p.sc, run = endX - startX;
-  const st = { x: startX, v: 0, dist: 0, ang: 0, angV: 0, bounce: 0, hop: 9, honk: 9, lamps: 0, sign: 0, signV: 0, wave: 0, auto: 0, holdUntil: -1 };
+  const st = { x: startX, v: 0, dist: 0, ang: 0, angV: 0, bounce: 0, hop: 9, honk: 9, lamps: 0, open: 1, sign: 0, signV: 0, wave: 0, auto: 0, holdUntil: -1 };
   const HOLD_HOME = s.car?.hold ?? 3.5, HOLD_PART = 1.2, BACK = s.car?.backSpeed ?? 0.3;
   const apply = () => { slide.position.x = st.x; };
   apply();
   const light = () => {
-    const L = st.lamps, flash = st.honk < 0.6 ? Math.sin(Math.PI * st.honk / 0.6) * (st.honk < 0.3 || st.honk > 0.36 ? 1 : 0.2) : 0;
+    // st.open (pageLight): every light here is out before the cover comes down
+    const L = st.lamps * st.open, flash = st.open * (st.honk < 0.6 ? Math.sin(Math.PI * st.honk / 0.6) * (st.honk < 0.3 || st.honk > 0.36 ? 1 : 0.2) : 0);
     car.lights.head.material.opacity = Math.min(1, 0.9 * L + 0.8 * flash); car.lights.beam.material.opacity = 0.3 * L + 0.18 * flash; car.lights.tail.material.opacity = 0.8 * L;
     car.firMat.emissiveIntensity = 1.4 * L;
     for (const [i, g] of car.fairy.entries()) g.material.opacity = L * (0.55 + 0.3 * Math.sin(st.tw * 2.1 + i * 1.9));
@@ -641,6 +644,7 @@ export function treeLot(ctx, s) {
     parts, targets: [...carTargets, ...signTargets, ...firTargets, ...figTargets],
     proxies: [{ mesh: cph, size: 0.16 }, { mesh: sph, size: 0.08 }, { mesh: fph, size: 0.1 }, ...tab.proxies],
     drag: tab.drag, nudge: () => tab.nudge(),
+    dynamic(sp) { const o = pageLight(sp); if (o !== st.open) { st.open = o; light(); } },
     pokes: [
       { targets: carTargets, run: honk, hover(on) { slide.position.z = off + (on ? 0.003 : 0); } },
       { targets: signTargets, run: swing, hover(on) { signPivot.position.z = 0.006 + (on ? 0.003 : 0); } },

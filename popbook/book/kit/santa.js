@@ -10,7 +10,7 @@
 //                and the tree twinkle, the fire glows.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture, roundRect } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, popDepth, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic, ellipse, capsule, rng } from './filoli.js';
 import { makePullTab, splitAtCrease } from './panorama2.js';
@@ -20,7 +20,9 @@ function layerFrames(x0, theta, gamma) {
   let sp0 = null, phi0 = null;
   return (sp) => { if (sp !== sp0 || sp.phi !== phi0) { sp.vlayer(x0, theta, gamma, f); sp0 = sp; phi0 = sp.phi; } return f; };
 }
-const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]), ...extra });
+// a half of a V-fold layer; its depth (spacers, boxes, things set off the paper) folds flat with the book (popDepth)
+const squashZ = new THREE.Matrix4();
+const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]).multiply(squashZ.makeScale(1, 1, popDepth(sp))), ...extra });
 const noAO = (obj) => { obj.traverse((m) => { if (m.isMesh) m.userData.noAO = true; }); return obj; };
 const rect = (x0, y0, x1, y1) => polyShape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
@@ -604,7 +606,7 @@ export function santaHouse(ctx, s) {
   parts.push(tab.part);
 
   // ---- state and pose
-  const st = { lamps: 0, auto: 0, holdUntil: -1, t: 0, kPrev: 0, ate: false, fireK: 1, kick: 0, frantic: 0 };
+  const st = { lamps: 0, open: 1, auto: 0, holdUntil: -1, t: 0, kPrev: 0, ate: false, fireK: 1, kick: 0, frantic: 0 }; // open: pageLight, the glows go out as the book closes
   const K = () => Math.max(tab.k, st.auto);
   const legBase = 0.32;
   const place = () => {
@@ -624,31 +626,31 @@ export function santaHouse(ctx, s) {
     santa.armL.rotation.z = k > 0.9 ? 0.25 * Math.sin(st.t * 7) : 0;
     // the fire ducks while he is in it
     st.fireK = 1 - sstep(0.46, 0.56, k);
-    fireGlow.material.opacity = (0.15 + 0.6 * st.lamps) * st.fireK; hearthGlow.material.opacity = (0.08 + 0.75 * st.lamps) * st.fireK;
+    fireGlow.material.opacity = (0.15 + 0.6 * st.lamps) * st.fireK * st.open; hearthGlow.material.opacity = (0.08 + 0.75 * st.lamps) * st.fireK * st.open;
     for (const f of flames) f.m.emissiveIntensity = 0.55 + 0.75 * st.lamps;
     for (const m of roomMats) m.emissiveIntensity = 0.16 + 0.46 * st.lamps;
     for (const m of bulbMats.values()) m.emissiveIntensity = 1.5 * st.lamps;
     flakeMat.emissiveIntensity = 0.05 + 0.25 * st.lamps;
     roofMat.color.setRGB(1, 1, 1).lerp(ROOF_NIGHT, st.lamps);
-    for (const ng of rudolf) ng.material.opacity = 0.75 * st.lamps * (0.8 + 0.2 * Math.sin(st.t * 3));
+    for (const ng of rudolf) ng.material.opacity = 0.75 * st.lamps * st.open * (0.8 + 0.2 * Math.sin(st.t * 3));
     roofTeam.userData.deer.forEach((r, i) => { r.head.rotation.z = 0.12 * Math.max(0, Math.sin(st.t * 0.9 + i * 2.4)) ** 3; });
     snowMat.color.copy(SNOW_DAY).lerp(SNOW_NIGHT, st.lamps); iceMat.color.copy(ICE_DAY).lerp(SNOW_NIGHT, st.lamps);
-    roomGlow[0].material.opacity = roomGlow[1].material.opacity = 0.38 * st.lamps;
-    roomGlow[2].material.opacity = roomGlow[3].material.opacity = 0.3 * st.lamps;
+    roomGlow[0].material.opacity = roomGlow[1].material.opacity = 0.38 * st.lamps * st.open;
+    roomGlow[2].material.opacity = roomGlow[3].material.opacity = 0.3 * st.lamps * st.open;
     wallMat.emissiveIntensity = 1.7 * st.lamps;
     const dead = 1 - st.fireK, breathe = 0.7 + 0.3 * Math.sin(st.t * 2.3);
     emberMat.emissiveIntensity = (0.25 + 0.9 * st.lamps) * (0.35 + 0.65 * dead * breathe);
-    emberGlow.material.opacity = dead * (0.15 + 0.5 * st.lamps) * breathe;
+    emberGlow.material.opacity = dead * (0.15 + 0.5 * st.lamps) * breathe * st.open;
     for (const f of flames) f.g.visible = st.fireK > 0.02;
     for (const w of smoke) { const q = (st.t * 0.42 + w.ph) % 1; w.b.position.set(fx + 0.012 * R * Math.sin(q * 5 + w.ph * 6), fb.y0 + 0.02 * R + q * 0.1 * R, zb + 0.032 + w.ph * 0.002); w.b.scale.setScalar(0.6 + 1.6 * q); w.m.opacity = 0.5 * dead * Math.sin(Math.PI * q); }
   };
   const twinkle = () => {
     for (const gs of glowSets) {
       for (let i = 0; i < gs.n; i++) {
-        const ph = i * 1.7 + gs.seed, v = st.lamps * (gs.big[i] ? 1 : (0.6 + 0.4 * Math.sin(st.t * 1.9 + ph) * Math.sin(st.t * 0.7 + ph * 2)));
+        const ph = i * 1.7 + gs.seed, v = st.lamps * st.open * (gs.big[i] ? 1 : (0.6 + 0.4 * Math.sin(st.t * 1.9 + ph) * Math.sin(st.t * 0.7 + ph * 2)));
         gs.col[i * 3] = gs.base[i].r * v; gs.col[i * 3 + 1] = gs.base[i].g * v; gs.col[i * 3 + 2] = gs.base[i].b * v;
       }
-      gs.pts.geometry.attributes.color.needsUpdate = true; gs.pts.visible = st.lamps > 0.01;
+      gs.pts.geometry.attributes.color.needsUpdate = true; gs.pts.visible = st.lamps * st.open > 0.01;
     }
   };
   ctx.lamp((k) => { st.lamps = k; place(); twinkle(); });
@@ -673,6 +675,7 @@ export function santaHouse(ctx, s) {
   return {
     parts, targets: [...legTargets, ...cookieTargets],
     proxies: [{ mesh: lph, size: 0.1 }, { mesh: cph, size: 0.08 }, ...tab.proxies],
+    dynamic(sp) { const o = pageLight(sp); if (o !== st.open) { st.open = o; place(); twinkle(); } }, // the glows stand up off the paper: out before the cover comes down
     drag: tab.drag, nudge: () => tab.nudge(),
     pokes: [
       { targets: cookieTargets, run: eatOne, hover(on) { table.position.z = tz + (on ? 0.003 : 0); } },
@@ -868,18 +871,19 @@ export function santaYard(ctx, s) {
       if (frames === fFrames) { const g = new THREE.Group(); const st = aoStrip(sg < 0 ? -reach[0] : 0, sg < 0 ? 0 : reach[1], 0.04, 0.2); st.position.z = -0.006; g.add(st); parts.push(halfPart(g, frames, side, { ao: true })); }
     }
   }
-  let lamps = 0, tNow = 0;
+  let lamps = 0, tNow = 0, open = 1; // open: pageLight
   const light = () => {
     for (const m of bulbMats.values()) m.emissiveIntensity = 1.6 * lamps;
     wickerMat.emissiveIntensity = 1.15 * lamps;
     snowMat.color.copy(SNOW_DAY).lerp(SNOW_NIGHT, lamps);
-    snowmanMat.color.copy(SNOW_DAY).lerp(SNOWMAN_NIGHT, lamps); snowmanMat.emissiveIntensity = 0.42 * lamps; snowmanGlow.material.opacity = 0.42 * lamps;
+    snowmanMat.color.copy(SNOW_DAY).lerp(SNOWMAN_NIGHT, lamps); snowmanMat.emissiveIntensity = 0.42 * lamps; snowmanGlow.material.opacity = 0.42 * lamps * open;
     for (const g of glows) g.update(lamps, tNow);
   };
   ctx.lamp((k) => { lamps = k; light(); });
   light();
   return {
     parts,
+    dynamic(sp) { const o = pageLight(sp); if (o !== open) { open = o; light(); } }, // the snowman's glow is out before the cover comes down
     tick(t, dt, loops) {
       tNow = t;
       if (loops) for (const d of lawnDeer) {

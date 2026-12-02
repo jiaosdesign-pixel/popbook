@@ -15,7 +15,7 @@
 //             cheers. The tab springs back; every pull plays the countdown again.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, popDepth, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic, ellipse, capsule, rng } from './filoli.js';
 import { makePullTab } from './panorama2.js';
@@ -25,7 +25,10 @@ function layerFrames(x0, theta, gamma) {
   let sp0 = null, phi0 = null;
   return (sp) => { if (sp !== sp0 || sp.phi !== phi0) { sp.vlayer(x0, theta, gamma, f); sp0 = sp; phi0 = sp.phi; } return f; };
 }
-const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]), ...extra });
+// a half of a V-fold layer; its depth (things set off the paper, the light pools lying in front of it) folds flat
+// with the book (popDepth)
+const squashZ = new THREE.Matrix4();
+const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]).multiply(squashZ.makeScale(1, 1, popDepth(sp))), ...extra });
 const noAO = (obj) => { obj.traverse((m) => { if (m.isMesh) m.userData.noAO = true; }); return obj; };
 const rect = (x0, y0, x1, y1) => polyShape([[Math.min(x0, x1), y0], [Math.max(x0, x1), y0], [Math.max(x0, x1), y1], [Math.min(x0, x1), y1]]);
 const strip = (ax, ay, bx, by, w) => {
@@ -786,7 +789,7 @@ export function fireworks(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), P = plan(s);
   TILT = theta - Math.PI / 2;
   ctx.beacons = [];
-  const parts = [], lamps = [], st = { night: 0, loops: true, open: false, fired: 0, spray: -1, cheerUntil: -9, cheerFrom: -9 };
+  const parts = [], lamps = [], st = { night: 0, lit: 1, loops: true, open: false, fired: 0, spray: -1, cheerUntil: -9, cheerFrom: -9 };
   const frames = {};
   for (const name of ['city', 'show', 'bridge', 'crowd']) if (P[name]) frames[name] = layerFrames(P[name].x0, theta, gamma);
   if (P.city) buildCity(ctx, P.city, frames.city, parts, lamps);
@@ -800,7 +803,7 @@ export function fireworks(ctx, s) {
     if (st.open && st.night > 0.5 && !restShown && show.idle().length === show.bursts.length) { show.holdRest(); show.update(0); restShown = true; }
     else if (st.night < 0.5 && restShown) { show.dropRest(); restShown = false; }
   };
-  ctx.lamp((k) => { st.night = k; for (const f of lamps) f(k); restCheck(); });
+  ctx.lamp((k) => { st.night = k; for (const f of lamps) f(k * st.lit); restCheck(); }); // st.lit: pageLight
 
   // the countdown: a pull-tab at the reader's edge; the clock's second hand ticks from ten to twelve
   // the tab always springs back; every pull (or a tap on the clock) plays the countdown from the start. After the
@@ -847,11 +850,13 @@ export function fireworks(ctx, s) {
       if (loops && st.night > 0.5 && t >= nextAuto) { const free = show.idle(); if (free.length) show.fire(free[Math.floor(R() * free.length)]); nextAuto = t + 0.75 + R() * 0.9; }
       const busy = show.update(Math.min(dt, 0.05));
       bridge?.tick(t, dt, loops);
-      ctx.beacons.forEach((b, i) => { b.material.opacity = st.night * (loops ? 0.4 + 0.6 * sstep(0.2, 0.9, 0.5 + 0.5 * Math.sin(t * 2.1 + i * 1.7)) : 0.9); });
+      ctx.beacons.forEach((b, i) => { b.material.opacity = st.night * st.lit * (loops ? 0.4 + 0.6 * sstep(0.2, 0.9, 0.5 + 0.5 * Math.sin(t * 2.1 + i * 1.7)) : 0.9); });
       crowd?.poseArms(t, loops);
       return busy || tabBusy || loops || auto || t < twelveUntil || (c && Math.abs(c.secV) > 1e-3) ? 'fast' : st.anyHeld ? 'slow' : false;
     },
-    dynamic(sp) { const was = st.open; st.open = sp.phi >= Math.PI - 0.05; if (!st.open) { show.kill(); restShown = false; st.ticked = false; } else if (!was) restCheck(); },
+    dynamic(sp) {
+      const lit = pageLight(sp); if (lit !== st.lit) { st.lit = lit; for (const f of lamps) f(st.night * lit); } // the lights are out before the cover comes down
+      const was = st.open; st.open = sp.phi >= Math.PI - 0.05; if (!st.open) { show.kill(); restShown = false; st.ticked = false; } else if (!was) restCheck(); },
     mount: {
       frames: frames.city || frames.show, x0: (P.city || P.show).x0, theta, gamma,
       layers: ['city', 'show', 'bridge', 'crowd'].filter((n) => P[n]).map((n) => ({ x0: P[n].x0, frames: frames[n] })),

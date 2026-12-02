@@ -10,7 +10,7 @@
 //                houses, crawls on, turns at the end and comes back. Night: headlight with a beam and tail light.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowTexture } from '../engine/paper.js';
-import { sstep } from '../engine/motion.js';
+import { sstep, popDepth } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic, ellipse } from './filoli.js';
 import { makePullTab } from './panorama2.js';
@@ -20,7 +20,9 @@ function layerFrames(x0, theta, gamma) {
   let sp0 = null, phi0 = null;
   return (sp) => { if (sp !== sp0 || sp.phi !== phi0) { sp.vlayer(x0, theta, gamma, f); sp0 = sp; phi0 = sp.phi; } return f; };
 }
-const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]), ...extra });
+// a half of a V-fold layer; its depth (spacers, boxes, things set off the paper) folds flat with the book (popDepth)
+const squashZ = new THREE.Matrix4();
+const halfPart = (obj, frames, side, extra = {}) => ({ obj, frame: (sp, m) => m.copy(frames(sp)[side]).multiply(squashZ.makeScale(1, 1, popDepth(sp))), ...extra });
 const noAO = (obj) => { obj.traverse((m) => { if (m.isMesh) m.userData.noAO = true; }); return obj; };
 const rect = (x0, y0, x1, y1) => polyShape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 // a flat additive halo lying in the layer's plane (a sprite would cut through an angled layer)
