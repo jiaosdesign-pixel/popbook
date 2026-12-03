@@ -39,15 +39,8 @@ function edgeStripeMaterial(core, stripe, thick) {
   edgeMats.set(key, m);
   return m;
 }
-// break a title into two balanced lines for the cover
-function splitTitle(t) {
-  const w = t.split(' ');
-  if (w.length < 3) return [t];
-  let best = 1, bd = 1e9;
-  for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < bd) { bd = d; best = i; } }
-  return [w.slice(0, best).join(' '), w.slice(best).join(' ')];
-}
-export function buildBook(spec, prints) {
+// A generator: it yields between its slabs, shadows and merges, so the engine can build it in short slices (book.js).
+export function* buildBook(spec, prints) {
   const W = spec.width, D = spec.depth;
   const m = spec.coverMargin ?? 0.045, ct = spec.coverThickness ?? 0.024;
   const board = spec.board ?? 0.0105, GAP = 0.0004;
@@ -81,6 +74,7 @@ export function buildBook(spec, prints) {
     // (the two halves stop a hair short of the gutter line, so their gutter faces never coincide)
     const holes = page === 'far' && win ? [win.path] : [];
     grp.add(slab(page, -W / 2 - m, W / 2 + m, GAP, D + m, -T - ct, ct, R + 0.02, rc, coverMat, coverEdge, 0.004, holes));
+    yield;
     // boards: one solid slab each (no coplanar layers, no sub-pixel skin slabs). The printed colour stripe on
     // each board's edge is a mipmapped texture across the board's thickness, so it stays smooth while the
     // camera floats instead of crawling (it used to be a 1.6 mm slab: thinner than a pixel at hero size).
@@ -94,6 +88,7 @@ export function buildBook(spec, prints) {
       const mesh = slab(page, -W / 2, W / 2, GAP, D, yb, board, R, rc, face, side, 0);
       grp.add(mesh);
       if (top) topSkin[page] = mesh;
+      yield;
     }
   }
 
@@ -118,6 +113,7 @@ export function buildBook(spec, prints) {
     if (page === 'far') rim.rotation.y = Math.PI; // flip so u = 0 sits at the gutter
     rim.renderOrder = 1;
     grp.add(rim);
+    yield;
   }
 
   // spine: a ribbon from the near cover's gutter edge to the far cover's, bending round the back
@@ -130,7 +126,6 @@ export function buildBook(spec, prints) {
     // flat open, the spine is a zero-length sliver between the two covers: hidden (it flickered at the gutter)
     spine.visible = !spine.userData.off && r > 0.03;
     if (!spine.visible) return;
-    const rot = (z, y) => [z * Math.cos(r) + y * Math.sin(r) * 0 - 0, 0]; // unused helper kept simple
     // points in (z,y). Far cover bottom gutter corner at open = (0, -Tf-ct)
     const Pn = new THREE.Vector2(0, -Tn - ct);
     const yF = -Tf - ct; // rotate (z=0,y=yF) by r about x: y' = y cos r, z' = y sin r
@@ -192,6 +187,7 @@ export function buildBook(spec, prints) {
   // Letterspaced serif caps for the title, a small spaced author line at the foot, a hairline arch frame echoing
   // the window. The foil reads dark (espresso) by day and catches the light at night (the engine drives it).
   let titleMesh = null, glimpse = null;
+  yield;
   if (spec.title) {
     const PXU = 1400 / across, c = document.createElement('canvas');
     c.width = Math.round(across * PXU); c.height = Math.round(along * PXU);
@@ -261,7 +257,8 @@ export function buildBook(spec, prints) {
   }
   // the board stack never moves inside its half: one mesh per material (draw calls). The top skins stay
   // separate (the page-turn leaf borrows their materials, the print sits on them), and so does the ribbon.
-  for (const grp of [near, far]) mergeStatic(grp, (o) => o === topSkin.near || o === topSkin.far || o === ribbonPivot || o === titleMesh || o === glimpse);
+  for (const grp of [near, far]) { yield; mergeStatic(grp, (o) => o === topSkin.near || o === topSkin.far || o === ribbonPivot || o === titleMesh || o === glimpse); }
+  yield;
   const group = new THREE.Group();
   group.add(near, far, spine);
   return {

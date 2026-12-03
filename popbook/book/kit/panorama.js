@@ -160,14 +160,17 @@ function layerDeclare(s, book) {
   for (const c of s.cards || []) { const i = c.x < 0 ? 0 : 1; const top = (c.y ?? 0) + (c.h ?? (c.r ? c.r * 1.8 : 0.08)); height[i] = Math.max(height[i], top); }
   return { vlayers: [{ name: 'layer', x0: s.x0, theta, gamma, reach, height }] };
 }
-export function vfoldLayer(ctx, s) {
+// (a generator, like the other big builds here: it yields between prints, cards and merges; see engine/motion.js, steps)
+export function* vfoldLayer(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book);
   const frames = layerFrames(s.x0, theta, gamma);
   const halves = { left: new THREE.Group(), right: new THREE.Group() };
   const glows = [], jacks = [];
-  (s.bands || []).forEach((b, i) => {
+  for (const [i, b] of (s.bands || []).entries()) {
     const box = [b.from, 0, b.to, bandHeight(b) + 0.01];
+    yield;
     const mat = bandMaterial(b, pal, box);
+    yield;
     if (b.kind === 'city') glows.push(mat);
     const z = b.z ?? -i * 0.0042; // bands laminated one behind the other in the same layer
     for (const [side, a, zz] of [['left', b.from, Math.min(b.to, 0)], ['right', Math.max(b.from, 0), b.to]]) {
@@ -175,10 +178,12 @@ export function vfoldLayer(ctx, s) {
       const m = card(polyShape(bandPolygon(b, a, zz)), { material: mat, edgeColor: b.color, depth: 0.004, uvBox: box, curveSegments: 1 });
       m.position.z = z;
       halves[side].add(m);
+      yield;
     }
-  });
+  }
   // small die-cut cards glued on the layer's face (a sailboat): { x, y, h, kind }
   for (const c of s.cards || []) {
+    yield;
     const side = c.x < 0 ? 'left' : 'right';
     if (c.kind === 'sailboat') halves[side].add(sailboatCard(pal, c));
     else if (c.kind === 'bale') halves[side].add(baleCard(pal, c));
@@ -190,7 +195,8 @@ export function vfoldLayer(ctx, s) {
   }
   ctx.lamp((k) => { for (const j of jacks) { j.innerMat.emissiveIntensity = 1.4 * k; j.glow.material.opacity = 0.7 * k; } });
   ctx.lamp((k) => { for (const m of glows) m.emissiveIntensity = 1.1 * k; });
-  for (const g of Object.values(halves)) mergeStatic(g, (o) => o.isSprite || jacks.some((j) => j.group === o));
+  for (const g of Object.values(halves)) { yield; mergeStatic(g, (o) => o.isSprite || jacks.some((j) => j.group === o)); }
+  yield;
   const parts = [halfPart(halves.left, frames, 'left'), halfPart(halves.right, frames, 'right')];
   // a soft contact shade where each half's foot meets its page (fades as the layer folds)
   const reach = s.reach || [0.9, 0.9];
@@ -241,7 +247,7 @@ function boxDeclare(s, book) {
     { name: 'back elevation', x0: s.x0 + (s.depth ?? 0.12), theta, gamma, reach, height: [H, H] },
   ] };
 }
-export function vBox(ctx, s) {
+export function* vBox(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book);
   const T = s.towerX ?? 0.44, H = s.towerH ?? 0.78, h = s.deckH ?? 0.22, Dx = s.depth ?? 0.12;
   const towers = s.towers !== false, carScale = s.carScale ?? 1; // towers: false skips towers, cables, beacons, anchorages and the floodlight
@@ -269,6 +275,7 @@ export function vBox(ctx, s) {
     return pts;
   }
   const box = [-EL, 0, ER, H + 0.01];
+  yield;
   const face = printTexture(box, (g) => {
     g.fillStyle = coral; g.fillRect(box[0], 0, box[2] - box[0], H + 0.01);
     g.strokeStyle = coralDark; g.lineWidth = 0.0024;
@@ -285,6 +292,7 @@ export function vBox(ctx, s) {
     }
     g.fillStyle = pal.pier; g.fillRect(box[0], 0, pil, h - td); g.fillRect(box[2] - pil, 0, pil, h - td);
   }, 1400, 2048);
+  yield;
   const glow = printTexture(box, (g) => {
     g.fillStyle = '#000'; g.fillRect(box[0], 0, box[2] - box[0], H + 0.01);
     for (const c of [-T, T]) {
@@ -337,9 +345,12 @@ export function vBox(ctx, s) {
     return g;
   }
   for (const [frames, isFront] of [[fFront, true], [fBack, false]]) {
+    yield;
     parts.push(halfPart(elevationHalf(-1, EL, isFront), frames, 'left'));
+    yield;
     parts.push(halfPart(elevationHalf(1, ER, isFront), frames, 'right'));
   }
+  yield;
   ctx.lamp((k) => { for (const [gs, o] of glowsprites) gs.material.opacity = o * k; });
 
   // platforms between the two elevations: they stay parallel to their page, origin on the front crease.
@@ -369,6 +380,7 @@ export function vBox(ctx, s) {
     const g = new THREE.Group(); g.add(deck); targets.push(deck);
     deckGroups[page] = g;
     parts.push({ obj: g, frame: (sp, m) => sp.vplatform(page, s.x0, theta, h, gamma, m) });
+    yield;
   }
   // traffic: folded-box cars on hidden paper belts, one belt per lane on each half (a belt never crosses the
   // crease). The two halves' belts run in step, so a car dips into the slot by the crease and comes up on the
@@ -395,6 +407,7 @@ export function vBox(ctx, s) {
       pokes.push({ targets: [proxy, body, cab, win], run() { if (entry.hopT < 0) entry.hopT = 0; } });
     }
     cars.push(entry);
+    yield;
   }
   let fold = 1;
   function placeCars(t) {
@@ -427,6 +440,7 @@ export function vBox(ctx, s) {
     parts.push({ obj: m, frame: (sp, mm) => sp.vplatform(page, s.x0, theta, y, gamma, mm) });
   });
 
+  yield;
   // anchorages on the shore and side-span threads from each tower top (slack while the book is closed)
   const anchors = [];
   if (towers) for (const page of ['near', 'far']) {
@@ -470,12 +484,14 @@ export function vBox(ctx, s) {
 }
 
 // ---------------------------------------------------------------- the figure on the bridge, facing the reader
-export function deckFigure(ctx, s) {
+export function* deckFigure(ctx, s) {
   const host = ctx.pieces[s.on];
   if (!host?.mount?.deckH) throw new Error(`deck-figure: '${s.on}' has no deck`);
-  const fig = makeFrontFigure(ctx.palette, s.height ?? 0.17);
+  const fig = yield* makeFrontFigure(ctx.palette, s.height ?? 0.17);
   fig.fore.rotation.z = s.wave ?? 0.12; // a still wave (her forearm is on a brad)
+  yield;
   mergeStatic(fig.group, (o) => o === fig.fore);
+  yield;
   const holder = new THREE.Group(); holder.add(fig.group);
   // glued to the back of the front railing with a small spacer card, standing on the deck
   fig.group.position.set(s.x ?? -0.16, host.mount.deckH - 0.002, -(s.behind ?? 0.03));
@@ -577,7 +593,7 @@ export function fogLever(ctx, s) {
     tabMat.emissive.set('#ffffff'); tabMat.emissiveIntensity = 0.12 * st.hover;
   }
   apply();
-  const parts = [halfPart(holder, frames, 'right'), { obj: tabHolder, noFit: true, frame: (sp, m) => sp.pageFrame('near', m) }];
+  const parts = [halfPart(holder, frames, 'right'), { obj: tabHolder, noFit: true, tab: true, frame: (sp, m) => sp.pageFrame('near', m) }];
   return {
     parts,
     drag: {

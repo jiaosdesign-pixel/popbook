@@ -108,7 +108,8 @@ export function driftWater(ctx, s) {
 }
 
 // ---------------------------------------------------------------- far shore: hazy hills and a town strip with lights at night
-export function farShore(ctx, s) {
+// The wall pieces below are generators: they yield between their layers so the engine can build them in steps.
+export function* farShore(ctx, s) {
   const pal = ctx.palette;
   const parts = [];
   for (const ly of s.layers.filter((l) => l.kind !== 'town')) {
@@ -132,6 +133,7 @@ export function farShore(ctx, s) {
       for (let k = 0; k < 7; k++) { const x = ly.x0 + ((k + 0.5) / 7) * (ly.x1 - ly.x0); g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 0.04, top(x) * 0.5, x + 0.02, top(x) * 0.9); g.stroke(); }
     }, { edge: ly.color, depth: 0.004, px: 900 });
     parts.push(wallPart(new THREE.Group().add(mesh), page, 0, ly.u), aoPart(page, ly.x0, ly.x1, ly.u, 0.03, 0.2));
+    yield;
   }
   const town = s.layers.find((l) => l.kind === 'town');
   let pts = null, gCol = null, gGeo = null;
@@ -166,9 +168,9 @@ export function farShore(ctx, s) {
 }
 
 // ---------------------------------------------------------------- shore rocks: die-cut clusters with printed stones
-export function shoreRocks(ctx, s) {
+export function* shoreRocks(ctx, s) {
   const pal = ctx.palette, parts = [];
-  s.layers.forEach((ly, i) => {
+  for (const [i, ly] of s.layers.entries()) {
     const r = rng(ly.seed ?? i + 5), page = ly.page || 'near';
     const stones = [];
     for (let x = ly.x0; x < ly.x1;) { const w = 0.02 + r() * 0.035, h = ly.h * (0.45 + 0.55 * r()); stones.push([x + w / 2, w / 2, h, (r() * 3) | 0]); x += w * (0.55 + r() * 0.35); }
@@ -187,14 +189,15 @@ export function shoreRocks(ctx, s) {
       }
     }, { edge: cols[2], depth: 0.004, px: 1200 });
     parts.push(wallPart(new THREE.Group().add(mesh), page, 0, ly.u), aoPart(page, ly.x0, ly.x1, ly.u, 0.025, 0.3));
-  });
+    yield;
+  }
   return { parts };
 }
 
 // ---------------------------------------------------------------- shrub bank: golden shrubs with dry grass spikes
-export function shrubBank(ctx, s) {
+export function* shrubBank(ctx, s) {
   const pal = ctx.palette, parts = [];
-  s.layers.forEach((ly, i) => {
+  for (const [i, ly] of s.layers.entries()) {
     const r = rng(ly.seed ?? i + 2), page = ly.page || 'near', col = ly.color || pal.shrub;
     const bumps = [];
     for (let x = ly.x0; x < ly.x1 + 0.02;) { const rc = 0.03 + r() * 0.05; bumps.push([x, rc, ly.h * (0.6 + 0.4 * r())]); x += rc * (0.9 + r() * 0.6); }
@@ -239,7 +242,8 @@ export function shrubBank(ctx, s) {
       ctx.lamp((k) => { fm.color.copy(wc).lerp(mul, k); fm.emissiveIntensity = (ly.nightGlow ?? 0.16) * k; });
     }
     parts.push(wallPart(new THREE.Group().add(mesh), page, 0, ly.u), aoPart(page, ly.x0, ly.x1, ly.u, 0.04, 0.32));
-  });
+    yield;
+  }
   return { parts };
 }
 
@@ -262,7 +266,7 @@ export function trailPost(ctx, s) {
 }
 
 // ---------------------------------------------------------------- trail lamps
-export function trailLamps(ctx, s) {
+export function* trailLamps(ctx, s) {
   const pal = ctx.palette, parts = [], glows = [], pools = [], heads = [];
   const headMat = paperMaterial('#ffffff', { noCache: true }); headMat.color.set(pal.lampGlass || '#E8E2CF'); headMat.emissive.set(pal.lamp);
   for (const l of s.layers) {
@@ -278,6 +282,7 @@ export function trailLamps(ctx, s) {
     const pool = poolMesh(pal.lamp, 0.3, 0.2); pool.position.set(l.x + 0.03, 0.0015, pageSign(page) * (l.u + 0.05));
     const ph = new THREE.Group(); ph.add(pool); pools.push(pool);
     parts.push({ obj: ph, noFit: true, frame: (sp, m) => sp.pageFrame(page, m) });
+    yield;
   }
   ctx.lamp((k) => { headMat.emissiveIntensity = 1.8 * k; for (const g of glows) g.material.opacity = 0.8 * k; for (const p of pools) p.material.opacity = 0.42 * k; });
   return { parts };

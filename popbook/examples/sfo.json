@@ -1,0 +1,460 @@
+{
+ "id": "sfo",
+ "place": "SFO, San Francisco",
+ "date": "2026-11",
+ "view": "side-bound V-fold panorama from a gate window at SFO on a clear morning: hazy hills over the bay, the International Terminal's wave roof and lower terminal blocks, the control tower, AirTrain on its guideway, three airliners at the next gates, the apron with lead-in lines, cones, a jet bridge with its yellow E2 sign, a light mast and a paper airliner parked nose-in, a baggage tug with two carts; inside the glass the figure with a yellow carry-on and a few travellers looking out or walking past (proposed)",
+ "caption": "",
+ "palette": {
+  "cover": "#D2C4A2",
+  "core": "#F4F1E8",
+  "stripes": [
+   "#375975",
+   "#DCC380",
+   "#365D45",
+   "#A44732",
+   "#B0BDC8",
+   "#EDEBE0"
+  ],
+  "ocean": "#4D6E89",
+  "bay": "#A9B6C6",
+  "foam": "#EEF1F2",
+  "walk": "#B5B3AB",
+  "walkLine": "rgba(80,78,72,0.2)",
+  "asphalt": "#67645F",
+  "kerb": "#4E5056",
+  "bed": "#C4C1B8",
+  "hedge": "#C4C1B8",
+  "treeLight": "#C4C1B8",
+  "apron": "#AEACA4",
+  "apronLine": "#E2C04A",
+  "jetBridge": "#E7E5DF",
+  "jetBridgeDark": "#9EA3AB",
+  "glass": "#4C5463",
+  "signYellow": "#F1CB2C",
+  "planeInk": "#2A2D33",
+  "lampPost": "#8F959D",
+  "planeBody": "#F4F2ED",
+  "planeBelly": "#C8CCD2",
+  "planeTail": "#2D56A6",
+  "planeTailLight": "#6F95D8",
+  "planeEngine": "#DADDE1",
+  "planeWindow": "#3B4250",
+  "tug": "#E9E3D3",
+  "tugCab": "#3A3F48",
+  "cart": "#F1EEE6",
+  "cartRail": "#8E959E",
+  "bag": [
+   "#2F4A6E",
+   "#A44732",
+   "#3E5A45",
+   "#C9A15E"
+  ],
+  "lamp": "#FFD08A",
+  "bridge": "#2D56A6",
+  "sun": "#E3C98E",
+  "moon": "#F2EEDF",
+  "moonShadow": "#5D6779",
+  "figure": {
+   "coat": "#C9C3B5",
+   "coatBack": "#B3AD9F",
+   "scarf": "#3E5A73",
+   "legs": "#2E4157",
+   "legsBack": "#24364A",
+   "shoes": "#1A1A1A",
+   "skin": "#E2C3A7",
+   "hair": "#1E1A17",
+   "cheek": "#E0A890"
+  },
+  "cone": "#E8742C",
+  "barrier": "#D8452F",
+  "luggage": "#E9B824",
+  "interiorLight": "#FFCF8A",
+  "tower": "#E0E1E2",
+  "towerFlare": "#C8CBCF",
+  "towerGlass": "#465263",
+  "guideway": "#CDD0D4",
+  "trainBody": "#F2F1EC",
+  "terminalWall": "#D9D6CE",
+  "terminalGlass": "#7F98B4",
+  "terminalRoof": "#5B7896"
+ },
+ "book": {
+  "binding": "side",
+  "width": 1.5,
+  "depth": 1.05,
+  "nearPages": 4,
+  "farPages": 4,
+  "restAngle": 180,
+  "vTheta": 105,
+  "vGamma": 90
+ },
+ "ground": {
+  "preset": "cafe-side",
+  "kerb": -0.44,
+  "wall": 0.9
+ },
+ "camera": {
+  "yaw": 90,
+  "elevation": 22,
+  "fov": 30,
+  "frame": 0.8,
+  "lightYaw": -14
+ },
+ "light": {
+  "pool": 0.3,
+  "poolAt": [
+   -0.12,
+   0.34,
+   0
+  ],
+  "shadowRadius": 24,
+  "shadowIntensity": 0.42
+ },
+ "pieces": [
+  {
+   "id": "hills",
+   "kit": "vfold-layer",
+   "x0": 0.5,
+   "reach": [
+    0.96,
+    0.96
+   ],
+   "bands": [
+    {
+     "kind": "hills",
+     "from": -0.96,
+     "to": 0.96,
+     "h": 0.06,
+     "color": "#AEB4BB",
+     "colorB": "#C7C2B2",
+     "seed": 4,
+     "z": -0.0042,
+     "peaks": [
+      [
+       -0.92,
+       0.2,
+       0.2
+      ],
+      [
+       -0.62,
+       0.235,
+       0.32
+      ],
+      [
+       -0.25,
+       0.15,
+       0.25
+      ],
+      [
+       0.1,
+       0.09,
+       0.25
+      ],
+      [
+       0.45,
+       0.11,
+       0.2
+      ],
+      [
+       0.85,
+       0.08,
+       0.2
+      ]
+     ]
+    },
+    {
+     "kind": "hills",
+     "from": -0.96,
+     "to": 0.96,
+     "h": 0.04,
+     "color": "#8E9686",
+     "colorB": "#B9B39C",
+     "seed": 9,
+     "z": 0,
+     "peaks": [
+      [
+       -0.7,
+       0.13,
+       0.26
+      ],
+      [
+       -0.35,
+       0.1,
+       0.22
+      ],
+      [
+       0.05,
+       0.07,
+       0.25
+      ],
+      [
+       0.6,
+       0.075,
+       0.25
+      ]
+     ]
+    },
+    {
+     "kind": "waves",
+     "from": -0.96,
+     "to": 0.96,
+     "h": 0.035,
+     "amp": 0,
+     "color": "#8FA4B8",
+     "z": 0.0042
+    }
+   ]
+  },
+  {
+   "id": "sky",
+   "label": "Sun and moon",
+   "kit": "sky-dial",
+   "role": "sky",
+   "on": "hills",
+   "x0": 0.5,
+   "center": [
+    0.72,
+    0.13
+   ],
+   "r": 0.11,
+   "day": "#CFDCE8"
+  },
+  {
+   "id": "gate",
+   "label": "Plane push-back",
+   "kit": "gate-plane",
+   "role": "hero",
+   "x0": -0.1,
+   "planeSide": -1,
+   "nose": 0.03,
+   "len": 0.64,
+   "travel": 0.2,
+   "bridge": 0.42,
+   "mast": 0.47,
+   "mastH": 0.38,
+   "tugFrom": 0.12,
+   "tugTo": 0.5,
+   "gate": "E2",
+   "barrier": false,
+   "tab": {
+    "page": "far",
+    "u": 0.62
+   },
+   "bridgeY": 0.085,
+   "bridgeH": 0.06,
+   "tugScale": 1.5,
+   "tails": {
+    "x0": 0.14,
+    "planes": [
+     {
+      "x": -0.62,
+      "len": 0.34,
+      "dir": -1
+     },
+     {
+      "x": 0.3,
+      "len": 0.34,
+      "dir": 1
+     },
+     {
+      "x": 0.64,
+      "len": 0.32,
+      "dir": -1
+     }
+    ],
+    "tower": {
+     "x": -0.3,
+     "h": 0.44
+    },
+    "train": {
+     "from": 0.08,
+     "to": 0.88,
+     "y": 0.205,
+     "cars": 3,
+     "beam": 0.9,
+     "period": 18
+    }
+   },
+   "terminal": {
+    "x0": 0.3,
+    "wave": [
+     -0.9,
+     -0.1
+    ],
+    "bays": 3,
+    "glassH": 0.075,
+    "roofH": 0.135,
+    "blocks": [
+     [
+      0.12,
+      0.14,
+      0.085
+     ],
+     [
+      0.3,
+      0.16,
+      0.105
+     ],
+     [
+      0.5,
+      0.12,
+      0.075
+     ],
+     [
+      0.7,
+      0.16,
+      0.095
+     ],
+     [
+      0.88,
+      0.12,
+      0.07
+     ]
+    ]
+   }
+  },
+  {
+   "id": "window",
+   "kit": "vfold-layer",
+   "x0": -0.26,
+   "reach": [
+    0.9,
+    0.9
+   ],
+   "bands": [
+    {
+     "kind": "flat",
+     "from": -0.9,
+     "to": 0.9,
+     "h": 0.026,
+     "color": "#55575D",
+     "z": 0
+    }
+   ]
+  },
+  {
+   "id": "me",
+   "label": "The figure",
+   "kit": "layer-figure",
+   "on": "window",
+   "x": 0.4,
+   "height": 0.21,
+   "behind": -0.035,
+   "tap": true,
+   "bag": {
+    "color": "#E9B824",
+    "side": -1
+   }
+  },
+  {
+   "id": "people",
+   "kit": "travelers",
+   "on": "window",
+   "seed": 5,
+   "people": [
+    {
+     "x": -0.2,
+     "h": 0.2,
+     "coat": 0,
+     "hair": 0,
+     "z": 0.03
+    },
+    {
+     "x": -0.56,
+     "h": 0.185,
+     "coat": 2,
+     "hair": 3,
+     "z": 0.03
+    },
+    {
+     "x": 0.74,
+     "h": 0.19,
+     "coat": 3,
+     "hair": 1,
+     "z": 0.03
+    },
+    {
+     "walk": [
+      0.12,
+      0.8
+     ],
+     "h": 0.2,
+     "coat": 1,
+     "hair": 2,
+     "bag": "#2F4A6E",
+     "z": 0.015,
+     "period": 22,
+     "at": 0.1
+    },
+    {
+     "walk": [
+      -0.08,
+      -0.86
+     ],
+     "h": 0.19,
+     "coat": 4,
+     "hair": 0,
+     "bag": "#5A5F66",
+     "z": 0.075,
+     "period": 26,
+     "at": 0.6
+    }
+   ],
+   "pools": [
+    [
+     "far",
+     -0.52,
+     0.2,
+     0.62,
+     0.5
+    ],
+    [
+     "far",
+     -0.58,
+     0.62,
+     0.7,
+     0.6
+    ],
+    [
+     "near",
+     -0.52,
+     0.2,
+     0.62,
+     0.5
+    ],
+    [
+     "near",
+     -0.58,
+     0.62,
+     0.7,
+     0.6
+    ]
+   ],
+   "poolStrength": 0.42
+  }
+ ],
+ "idle": [
+  "tug-shuttle",
+  "airtrain",
+  "beacon-blink",
+  "travellers-walk",
+  "me-wave",
+  "taxiway-lights",
+  "windows-glow"
+ ],
+ "cover": {
+  "glimpse": {
+   "from": [
+    -2.4,
+    0.42,
+    0.3
+   ],
+   "at": [
+    -0.3,
+    0.12,
+    0.36
+   ],
+   "fov": 20
+  }
+ }
+}

@@ -1,0 +1,385 @@
+{
+ "id": "antelope",
+ "place": "Lower Antelope Canyon, Page",
+ "date": "2026-11",
+ "view": "side-bound V-fold tunnel down Lower Antelope Canyon, nothing mirrored: the far reach of the slot glowing orange, clouds drifting over the rim with the sun and moon dial, the near sandstone walls with swirling striations, fins and overhanging lips, the figure in a lilac sweater in the slot on the sand floor, and at the front a berm of red dirt, sage and a small juniper with the off-road jeep (proposed)",
+ "caption": "",
+ "palette": {
+  "cover": "#D2C4A2",
+  "core": "#F4F1E8",
+  "stripes": [
+   "#375975",
+   "#DCC380",
+   "#365D45",
+   "#A44732",
+   "#B0BDC8",
+   "#EDEBE0"
+  ],
+  "ocean": "#4D6E89",
+  "lamp": "#FFD08A",
+  "sun": "#F2C46A",
+  "moon": "#F2EEDF",
+  "moonShadow": "#5D6779",
+  "moonGlow": "#CFD8FF",
+  "bay": "#C77A52",
+  "sand": "#E6AE84",
+  "canyonShade": "#5C2636",
+  "canyonDeep": "#C0604E",
+  "canyon": "#F2956E",
+  "canyonLight": "#FBCFB5",
+  "canyonGlow": "#F2893F",
+  "canyonGold": "#FFD08A",
+  "moonlight": "#B8B5F0",
+  "cloud": "#FCFCF9",
+  "cloudShade": "#C8D0DC",
+  "figure": {
+   "coat": "#C9C3B5",
+   "coatBack": "#B3AD9F",
+   "legs": "#262C48",
+   "legsBack": "#1C2138",
+   "shoes": "#F4F4F0",
+   "skin": "#E6C6AA",
+   "hair": "#1E1A17",
+   "cheek": "#E0A890",
+   "scarf": "#3E5A73"
+  },
+  "utvBody": "#5C6068",
+  "utvDark": "#2E3035",
+  "utvTrim": "#B7382E",
+  "dirt": "#B85A36",
+  "dirtDark": "#B0573A",
+  "dirtLight": "#D98A5E",
+  "sage": "#97A07A",
+  "juniper": "#4F6B4C",
+  "canyonMauve": "#C98D8A"
+ },
+ "book": {
+  "binding": "side",
+  "width": 1.5,
+  "depth": 1.05,
+  "nearPages": 4,
+  "farPages": 4,
+  "restAngle": 180,
+  "vTheta": 105,
+  "vGamma": 90
+ },
+ "ground": {
+  "preset": "canyon-side"
+ },
+ "camera": {
+  "yaw": 90,
+  "elevation": 22,
+  "fov": 30,
+  "frame": 0.8,
+  "lightYaw": -14
+ },
+ "light": {
+  "pool": 0.3,
+  "poolAt": [
+   -0.12,
+   0.34,
+   0
+  ],
+  "shadowRadius": 24,
+  "shadowIntensity": 0.42
+ },
+ "pieces": [
+  {
+   "id": "far",
+   "kit": "slot-canyon",
+   "seed": 7,
+   "walls": [
+    {
+     "x0": 0.44,
+     "h": [
+      0.2,
+      0.26
+     ],
+     "gap": [
+      0.04,
+      0.08
+     ],
+     "reach": [
+      0.92,
+      0.86
+     ],
+     "out": [
+      0.5,
+      0.25
+     ],
+     "lip": [
+      0.35,
+      0.8
+     ],
+     "sheets": [
+      1,
+      2
+     ],
+     "wander": 0.4,
+     "tone": 1,
+     "lit": [
+      0.15,
+      0
+     ],
+     "lips": [
+      [
+       "roll"
+      ],
+      [
+       "hook",
+       "roll"
+      ]
+     ]
+    },
+    {
+     "x0": 0.24,
+     "h": [
+      0.4,
+      0.32
+     ],
+     "gap": [
+      0.1,
+      0.04
+     ],
+     "reach": [
+      0.84,
+      0.92
+     ],
+     "out": [
+      0.35,
+      0.6
+     ],
+     "lip": [
+      0.3,
+      0.7
+     ],
+     "sheets": [
+      2,
+      1
+     ],
+     "wander": 0.5,
+     "tone": 0.7,
+     "lit": [
+      0,
+      0.2
+     ],
+     "lips": [
+      [
+       "blade",
+       "roll"
+      ],
+      [
+       "roll"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clouds",
+   "label": "Clouds",
+   "kit": "cactus-garden",
+   "x0": 0.32,
+   "seed": 3,
+   "plants": [],
+   "clouds": [
+    {
+     "x": -0.7,
+     "y": 0.27,
+     "w": 0.24,
+     "drift": 0.05
+    },
+    {
+     "x": -0.36,
+     "y": 0.31,
+     "w": 0.18,
+     "drift": 0.04,
+     "speed": 0.09
+    },
+    {
+     "x": 0.42,
+     "y": 0.3,
+     "w": 0.22,
+     "drift": 0.05,
+     "speed": 0.08
+    },
+    {
+     "x": 0.74,
+     "y": 0.26,
+     "w": 0.2,
+     "drift": 0.04
+    }
+   ]
+  },
+  {
+   "id": "sky",
+   "label": "Sun and moon",
+   "kit": "sky-dial",
+   "role": "sky",
+   "on": "clouds",
+   "x0": 0.32,
+   "center": [
+    -0.8,
+    0.27
+   ],
+   "r": 0.085,
+   "day": "#DCE3EA"
+  },
+  {
+   "id": "walls",
+   "label": "Sunlight",
+   "kit": "slot-canyon",
+   "seed": 11,
+   "walls": [
+    {
+     "x0": 0.02,
+     "h": [
+      0.38,
+      0.52
+     ],
+     "gap": [
+      0.06,
+      0.15
+     ],
+     "reach": [
+      0.92,
+      0.88
+     ],
+     "out": [
+      0.55,
+      0.3
+     ],
+     "lip": [
+      0.6,
+      0.35
+     ],
+     "sheets": [
+      2,
+      1
+     ],
+     "wander": [
+      0.5,
+      0.2
+     ],
+     "tone": 0.4,
+     "lit": [
+      0.2,
+      0
+     ],
+     "lips": [
+      [
+       "roll",
+       "blade"
+      ],
+      [
+       "hook"
+      ]
+     ]
+    },
+    {
+     "x0": -0.26,
+     "h": [
+      0.42,
+      0.3
+     ],
+     "gap": [
+      0.2,
+      0.11
+     ],
+     "reach": [
+      0.9,
+      0.92
+     ],
+     "out": [
+      0.25,
+      0.5
+     ],
+     "lip": [
+      0.3,
+      1
+     ],
+     "sheets": [
+      3,
+      2
+     ],
+     "wander": 0.45,
+     "tone": 0.1,
+     "lit": [
+      0,
+      0.12
+     ],
+     "window": [
+      -1,
+      0,
+      0.28,
+      0.32,
+      0.04,
+      0.03
+     ],
+     "lips": [
+      [
+       "roll",
+       "hook",
+       "blade"
+      ],
+      [
+       "hook",
+       "roll"
+      ]
+     ]
+    }
+   ],
+   "drives": [
+    "far"
+   ]
+  },
+  {
+   "id": "me",
+   "kit": "layer-figure",
+   "on": "walls",
+   "layer": 0,
+   "x": 0.05,
+   "height": 0.2,
+   "behind": 0.04
+  },
+  {
+   "id": "jeep",
+   "label": "Jeep",
+   "kit": "utv",
+   "x0": -0.5,
+   "slot": [
+    0.14,
+    0.86
+   ],
+   "scale": 1.5,
+   "juniper": -0.6,
+   "at": 0.15,
+   "tab": {
+    "page": "near",
+    "u": 0.5
+   },
+   "berm": 0.05
+  }
+ ],
+ "idle": [
+  "clouds-drift",
+  "canyon-glow-breathe",
+  "me-wave",
+  "jeep-drive"
+ ],
+ "cover": {
+  "glimpse": {
+   "from": [
+    -2.4,
+    0.42,
+    0
+   ],
+   "at": [
+    -0.1,
+    0.2,
+    0
+   ],
+   "fov": 22
+  }
+ }
+}

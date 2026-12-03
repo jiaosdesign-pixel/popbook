@@ -13,7 +13,7 @@
 //              needles on the lot side, lawn on the home side.
 import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture } from '../engine/paper.js';
-import { sstep, popDepth, pageLight } from '../engine/motion.js';
+import { sstep, popDepth, pageLight, runSteps } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { mergeStatic, ellipse, capsule, rng, makeFrontFigure, grassStrokes } from './filoli.js';
 import { makePullTab } from './panorama2.js';
@@ -450,7 +450,7 @@ export function treeLot(ctx, s) {
   });
   // the figure, a step in front of the rack, by the gate
   const figX = s.figure?.x ?? -0.17, figH = s.figure?.height ?? 0.17;
-  const fig = makeFrontFigure(pal, figH);
+  const fig = runSteps(makeFrontFigure(pal, figH)); // the portfolio's figure builds in steps (a generator); run it through
   plaidOverlay(pal, fig);
   const pom = santaHat(pal, fig);
   mergeStatic(fig.group, (o) => o === fig.fore || o === pom);

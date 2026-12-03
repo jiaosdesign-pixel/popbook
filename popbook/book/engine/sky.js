@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 
 export const SF = { lat: 37.7749, lon: -122.4194, tz: 'America/Los_Angeles' };
-export const SAN_CARLOS = SF; // old name, kept so nothing breaks; the location is San Francisco now
 const rad = Math.PI / 180, deg = 180 / Math.PI;
 
 // Local wall-clock parts of an instant in a time zone
@@ -116,14 +115,6 @@ export function resolveTime(time = 'auto', date) {
   if (date) { const q = date.split('-').map(Number); if (q.length === 3 && q.every((v) => !isNaN(v))) [y, m, d] = q; }
   if (time && time !== 'auto') { const q = String(time).split(':').map(Number); if (!isNaN(q[0])) { hh = q[0]; mm = q[1] || 0; } }
   return zoneToDate(y, m, d, hh, mm);
-}
-
-// Named moments for the viewer switch, from today's real sunrise/sunset.
-export function namedTimes(date) {
-  const p = zoneParts(date || new Date());
-  const t = sunTimes(p.y, p.m, p.d);
-  const f = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-  return { dawn: f(t.sunrise - 12), day: f(t.noon + 60), golden: f(t.sunset - 35), dusk: f(t.sunset + 14), night: '21:30', sunrise: f(t.sunrise), sunset: f(t.sunset) };
 }
 
 // ---- V1: two user-facing states. Day = an early-afternoon November sun from the south-southwest

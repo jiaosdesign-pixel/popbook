@@ -7,7 +7,7 @@ description: Turn a photo or a line about someone's day into a page of a paper p
 
 One page of a pop-up book is one JSON file (a "moment") built from a kit of paper pieces. `scripts/build.mjs` turns one or more moments into one HTML file. The photo is reference only: it never goes into the book.
 
-Read first: `references/kit.md` (every piece, its parameters, the palette keys it reads, the fold-flat rules), then the example in `examples/` nearest in subject to the photo: a shore or a ride (`bay-trail`), a garden or an estate (`filoli-halloween`), a landmark (`golden-gate`), a shop or a café (`cafe`), a theme park or a main street (`disneyland`). Lights Up, a five-page holiday book, covers the rest: a house at the kerb (`lights-up-1-mailbox`), a car on the road (`lights-up-2-tree`), a street of houses lit up (`lights-up-3-inflatables`), a house with a room you can see into (`lights-up-4-santa`), a city skyline at night (`lights-up-5-midnight`), and, all five together, a story told across several days.
+Read first: `references/kit.md` (every piece, its parameters, the palette keys it reads, the fold-flat rules) and `references/kit-extra.md` (the pieces made for Lights Up), then the example in `examples/` nearest in subject to the photo: a shore or a ride (`bay-trail`), a garden or an estate (`filoli-halloween`), a landmark (`golden-gate`), a shop or a café (`cafe`), a theme park or a main street (`disneyland`). Lights Up, a five-page holiday book, covers the rest: a house at the kerb (`lights-up-1-mailbox`), a car on the road (`lights-up-2-tree`), a street of houses lit up (`lights-up-3-inflatables`), a house with a room you can see into (`lights-up-4-santa`), a city skyline at night (`lights-up-5-midnight`), and, all five together, a story told across several days.
 
 ## Inputs
 
@@ -69,7 +69,7 @@ You do step 7 yourself. Put a review point in the note only if it stayed open.
 Several pages at once (a holiday, a trip, a week) go one builder per page, with you as the lead.
 
 - **One shared brief before anyone starts:** every page's caption, place and date, the first finished page as the reference for palette, scale and light, the bar, and the commands. When the sender's notes apply to every page, send them as one rules file, not one message per builder.
-- **Each builder owns one page:** its moment file, its shots, and at most one new kit file of its own. Shared files (`book/kit/index.js`, `kit.md`) get one-line additions only; nothing else is edited without the lead.
+- **Each builder owns one page:** its moment file, its shots, and at most one new kit file of its own. Shared files (`book/kit/extra.js`, `kit-extra.md`) get one-line additions only; nothing else is edited without the lead.
 - **The lead owns what every page shares:** the sky dial and its cover, the caption card and date tabs, the page turn, build flags. Change these once, for every page.
 - **Check the book, not just the pages.** Every page is bundled into one file, so one broken kit file breaks them all. Rebuild the whole book and run `check.mjs --page <id>` for every page in it, then turn through it by tab, arrow key and page corner and see the caption follow.
 - **A story opens on its first page:** `build.mjs ... --start oldest`. A diary opens on its newest page (the default).
@@ -77,7 +77,7 @@ Several pages at once (a holiday, a trip, a week) go one builder per page, with 
 
 ## A new piece
 
-When the photo's hero is something the kit cannot make (a lighthouse, a carousel), add one piece in `book/kit/` following the nearest existing one: paper materials from `book/engine/paper.js`, taps and drags the way `shop-front` (`book/kit/cafe.js`) and `layer-rider` (`book/kit/panorama2.js`) do, idle loops in `tick(t, dt, loops)` that run only while `loops` is true. Register it in `book/kit/index.js` with `build`, `about` and, for side binding, `panorama: true` and `declare`. The engine writes each part's matrix every frame, so anything you place or animate sits in a group inside the part, never on the part's root. Light, dark, reduced motion and touch come from the engine; do not special-case them. Expect an hour or more; a kit-only page takes minutes.
+When the photo's hero is something the kit cannot make (a lighthouse, a carousel), add one piece in `book/kit/` following the nearest existing one: paper materials from `book/engine/paper.js`, taps and drags the way `shop-front` (`book/kit/cafe.js`) and `layer-rider` (`book/kit/panorama2.js`) do, idle loops in `tick(t, dt, loops)` that run only while `loops` is true. Register it in `book/kit/extra.js` with `build`, `about` and, for side binding, `panorama: true` and `declare`, and document it in `references/kit-extra.md`. Never edit `book/kit/index.js`, `references/kit.md` or anything in `book/engine/`: they come from the portfolio's export, which would overwrite the change. The engine writes each part's matrix every frame, so anything you place or animate sits in a group inside the part, never on the part's root. Light, dark, reduced motion and touch come from the engine; do not special-case them. Expect an hour or more; a kit-only page takes minutes.
 
 ## What the reader gets
 

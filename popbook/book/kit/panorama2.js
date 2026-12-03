@@ -19,7 +19,7 @@ import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glow
 import { Spread, Thread } from '../engine/mech.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { glowTexture as glowTextureFn } from '../engine/paper.js';
-import { slotLimit, sstep, hop, pageLight } from '../engine/motion.js';
+import { slotLimit, sstep, hop, steps, runSteps, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
 import { estate, pumpkinArch, makeFrontFigure, mergeStatic, makePumpkin, makeJack, rng, ellipse, capsule, grassStrokes } from './filoli.js';
 import { farShore, shoreRocks, shrubBank, trailPost, trailLamps, makeCyclist } from './baytrail.js';
@@ -37,41 +37,55 @@ const hostFrames = (host, s) => host?.mount?.layers?.[s.layer ?? 0]?.frames || h
 
 // ---------------------------------------------------------------- split a group at the crease (x = 0)
 const ATTRS = ['position', 'normal', 'uv', 'uv1'];
+// One side of a mesh cut at x = 0 (sign -1: the left, 1: the right), in the root's frame. Most triangles lie wholly on
+// one side and are copied as they are; only the ones the crease crosses are cut. Typed arrays throughout, sized by a
+// first counting pass: a merged wall of a few thousand triangles used to take seconds on a phone (an array per vertex).
 function clipGeometry(src, matrix, sign) {
   const g = (src.index ? src.toNonIndexed() : src.clone());
   g.applyMatrix4(matrix);
   const names = ATTRS.filter((n) => g.attributes[n]);
-  const out = Object.fromEntries(names.map((n) => [n, []]));
+  const arrs = names.map((n) => g.attributes[n].array), sizes = names.map((n) => g.attributes[n].itemSize), NA = names.length;
+  const pos = g.attributes.position.array;
   const groups = g.groups.length ? g.groups : [{ start: 0, count: g.attributes.position.count, materialIndex: 0 }];
-  const newGroups = [];
-  const vert = (i) => names.map((n) => { const a = g.attributes[n]; return Array.from({ length: a.itemSize }, (_, k) => a.array[i * a.itemSize + k]); });
-  const lerp = (A, B, t) => A.map((a, j) => a.map((v, k) => v + (B[j][k] - v) * t));
-  for (const gr of groups) {
-    const start0 = out.position.length / 3;
-    for (let i = gr.start; i < gr.start + gr.count; i += 3) {
-      let poly = [vert(i), vert(i + 1), vert(i + 2)];
-      const res = [];
-      for (let k = 0; k < poly.length; k++) {
-        const A = poly[k], B = poly[(k + 1) % poly.length];
-        const da = sign * A[0][0], db = sign * B[0][0];
-        if (da >= 0) res.push(A);
-        if ((da >= 0) !== (db >= 0)) res.push(lerp(A, B, da / (da - db)));
-      }
-      for (let k = 1; k + 1 < res.length; k++) for (const V of [res[0], res[k], res[k + 1]]) names.forEach((n, j) => out[n].push(...V[j]));
-    }
-    const cnt = out.position.length / 3 - start0;
-    if (cnt) newGroups.push({ start: start0, count: cnt, materialIndex: gr.materialIndex ?? 0 });
-  }
+  const inside = (i) => (sign * pos[i * 3] >= 0 ? 1 : 0);
+  let total = 0;
+  for (const gr of groups) for (let i = gr.start; i < gr.start + gr.count; i += 3) { const k = inside(i) + inside(i + 1) + inside(i + 2); total += k === 2 ? 6 : k ? 3 : 0; }
   g.dispose();
-  if (!out.position.length) return null;
+  if (!total) return null;
+  const out = sizes.map((sz) => new Float32Array(total * sz));
+  let o = 0; // vertices written
+  const copy = (i) => { for (let j = 0; j < NA; j++) { const sz = sizes[j], a = arrs[j], d = out[j]; for (let k = 0; k < sz; k++) d[o * sz + k] = a[i * sz + k]; } o++; };
+  // a point on the edge from vertex a to vertex b, t of the way
+  const cut = (a, b, t) => { for (let j = 0; j < NA; j++) { const sz = sizes[j], s = arrs[j], d = out[j]; for (let k = 0; k < sz; k++) { const v = s[a * sz + k]; d[o * sz + k] = v + (s[b * sz + k] - v) * t; } } o++; };
+  const put = (q) => (q[2] < 0 ? copy(q[0]) : cut(q[0], q[1], q[2]));
+  const res = [[0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1]];
+  const newGroups = [];
+  for (const gr of groups) {
+    const start0 = o;
+    for (let i = gr.start; i < gr.start + gr.count; i += 3) {
+      const k = inside(i) + inside(i + 1) + inside(i + 2);
+      if (!k) continue;
+      if (k === 3) { copy(i); copy(i + 1); copy(i + 2); continue; }
+      let n = 0;
+      for (let e = 0; e < 3; e++) {
+        const A = i + e, B = i + (e + 1) % 3, da = sign * pos[A * 3], db = sign * pos[B * 3];
+        if (da >= 0) { res[n][0] = A; res[n][2] = -1; n++; }
+        if ((da >= 0) !== (db >= 0)) { res[n][0] = A; res[n][1] = B; res[n][2] = da / (da - db); n++; }
+      }
+      for (let e = 1; e + 1 < n; e++) { put(res[0]); put(res[e]); put(res[e + 1]); }
+    }
+    if (o > start0) newGroups.push({ start: start0, count: o - start0, materialIndex: gr.materialIndex ?? 0 });
+  }
   const geo = new THREE.BufferGeometry();
-  for (const n of names) geo.setAttribute(n, new THREE.Float32BufferAttribute(out[n], g.attributes[n]?.itemSize ?? (n === 'position' || n === 'normal' ? 3 : 2)));
+  names.forEach((n, j) => geo.setAttribute(n, new THREE.BufferAttribute(out[j], sizes[j])));
   for (const gr of newGroups) geo.addGroup(gr.start, gr.count, gr.materialIndex);
   return geo;
 }
 // moves (or clips) everything under `root` into two groups, left (x <= 0) and right (x >= 0). Objects that sit
 // wholly on one side keep their identity, so their own animations still work.
-export function splitAtCrease(root) {
+// splitAtCreaseSteps is the same as a generator: it yields after every card it moves or cuts, for a build in steps.
+export function splitAtCrease(root) { return runSteps(splitAtCreaseSteps(root)); }
+export function* splitAtCreaseSteps(root) {
   const left = new THREE.Group(), right = new THREE.Group(), eps = 1e-4;
   root.updateMatrixWorld(true);
   const box = new THREE.Box3();
@@ -79,14 +93,19 @@ export function splitAtCrease(root) {
     const h = new THREE.Group(); h.matrixAutoUpdate = false; h.matrix.copy(node.parent.matrixWorld);
     node.parent.remove(node); h.add(node); (side < 0 ? left : right).add(h);
   };
-  const visit = (node) => {
+  const visit = function* (node) {
     if (node.isSprite || node.isPoints) { const p = new THREE.Vector3().setFromMatrixPosition(node.matrixWorld); move(node, p.x < 0 ? -1 : 1); return; }
-    box.makeEmpty(); box.setFromObject(node, true);
+    // a loose box first (each geometry's own box, cheap): if even that lies clear of the crease, so does every vertex
+    box.makeEmpty(); box.setFromObject(node);
     if (box.isEmpty()) return;
+    if (box.max.x <= eps) { move(node, -1); return; }
+    if (box.min.x > eps) { move(node, 1); return; }
+    box.makeEmpty(); box.setFromObject(node, true);
     if (box.max.x <= eps) { move(node, -1); return; }
     if (box.min.x >= -eps) { move(node, 1); return; }
     if (node.isMesh && !node.isInstancedMesh) {
       for (const [sign, side] of [[-1, left], [1, right]]) {
+        yield;
         const geo = clipGeometry(node.geometry, node.matrixWorld, sign);
         if (!geo) continue;
         const m = new THREE.Mesh(geo, node.material); m.castShadow = node.castShadow; m.receiveShadow = node.receiveShadow; m.renderOrder = node.renderOrder;
@@ -94,12 +113,13 @@ export function splitAtCrease(root) {
         side.add(m);
       }
       node.parent.remove(node);
+      yield;
       return;
     }
     if (node.isLineSegments || node.isLine) { move(node, (box.min.x + box.max.x) / 2 < 0 ? -1 : 1); return; }
-    for (const c of [...node.children]) visit(c);
+    for (const c of [...node.children]) yield* visit(c);
   };
-  for (const c of [...root.children]) visit(c);
+  for (const c of [...root.children]) { yield* visit(c); yield; }
   return { left, right };
 }
 function extent(group) {
@@ -113,14 +133,16 @@ function wrapDeclare(s, book) {
   const { theta, gamma } = vAngles(s, book);
   return { vlayers: (s.fold || []).map((f, i) => ({ name: `layer ${i + 1}`, x0: f.x0, theta, gamma, reach: f.reach, height: f.height })) };
 }
-export function vfoldWrap(ctx, s) {
+// (a generator: the wall pieces it wraps build in steps, and so do its own splits; see engine/motion.js, steps)
+export function* vfoldWrap(ctx, s) {
   const { theta, gamma } = vAngles(s, ctx.book);
   // one or several old pieces; walls at the same distance share one layer
   const inners = [].concat(s.inner || []), builts = [];
   for (const inner of inners) {
     const fn = LEGACY[inner?.kit];
     if (!fn) throw new Error(`vfold-wrap '${s.id}': '${inner?.kit}' is not a wall piece it can wrap`);
-    builts.push(fn(ctx, { id: s.id, ...inner }));
+    builts.push(yield* steps(fn(ctx, { id: s.id, ...inner })));
+    yield;
   }
   const built = {
     parts: builts.flatMap((q) => q.parts), targets: builts.flatMap((q) => q.targets || []), pokes: builts.flatMap((q) => q.pokes || []),
@@ -146,7 +168,9 @@ export function vfoldWrap(ctx, s) {
   for (const [x0, walls] of byX0) {
     const root = new THREE.Group();
     for (const w of walls) { const h = new THREE.Group(); h.position.x = w.x; h.add(w.obj); w.obj.matrixAutoUpdate = true; root.add(h); }
-    const halves = splitAtCrease(root);
+    yield;
+    const halves = yield* splitAtCreaseSteps(root);
+    yield;
     // a V-fold needs paper on both pages: an empty half gets a low tie strip
     for (const [side, g] of [['left', halves.left], ['right', halves.right]]) {
       if (g.children.length) continue;
@@ -155,7 +179,10 @@ export function vfoldWrap(ctx, s) {
       tieCard.castShadow = false; tieCard.userData.noAO = true; g.add(tieCard); // low and ground-coloured: it should not draw the eye
     }
     const fold = (s.fold || []).find((f) => Math.abs(f.x0 - x0) < 2e-3);
-    const eL = extent(halves.left), eR = extent(halves.right);
+    const eL = extent(halves.left);
+    yield;
+    const eR = extent(halves.right);
+    yield;
     if (!fold) throw new Error(`vfold-wrap '${s.id}': a wall became a layer at x0 ${x0}, but 'fold' declares none there`);
     const over = [eL.reach - fold.reach[0], eR.reach - fold.reach[1], eL.height - fold.height[0], eR.height - fold.height[1]];
     if (over.some((v) => v > 0.012)) throw new Error(`vfold-wrap '${s.id}' x0 ${x0}: the real layer (reach ${eL.reach.toFixed(3)}, ${eR.reach.toFixed(3)}; height ${eL.height.toFixed(3)}, ${eR.height.toFixed(3)}) is bigger than its 'fold' declaration`);
@@ -193,6 +220,9 @@ export function vfoldWrap(ctx, s) {
 }
 
 // ---------------------------------------------------------------- a reusable pull-tab at the reader's edge of a page
+// Every tab springs back when let go, so the next pull always has somewhere to go (a tab left out at its stop is
+// dead to a second pull: Highway 101 on Nov 12, the jeep and the rider on Dec 1). A piece that should stay where the
+// reader leaves it keeps its own position and reads `stroke`: this pull's share (0 to 1) while it is held.
 export function makePullTab(ctx, o) {
   const pal = ctx.palette, W2 = (ctx.book?.width ?? 1.5) / 2, page = o.page || 'near', sgn = page === 'near' ? 1 : -1;
   const u = o.u ?? 0.5, out = o.out ?? 0.075, tw = o.w ?? 0.06, maxPull = o.maxPull ?? 0.07, color = o.color || pal.bridge || '#A44732';
@@ -211,17 +241,19 @@ export function makePullTab(ctx, o) {
   const lift = new THREE.Group(); lift.add(tab);
   const slide = new THREE.Group(); slide.add(lift, ph); slide.position.set(-W2, -0.004, sgn * u);
   const holder = new THREE.Group(); holder.add(slide);
-  const st = { pull: 0, want: 0, drag: false, grab: 0, nudge: -1, hover: 0, hoverT: 0 };
+  const st = { pull: 0, want: 0, drag: false, grab: 0, k0: 0, nudge: -1, hover: 0, hoverT: 0 };
   const nudgeAt = (t) => (t < 0 || t > 1 ? 0 : 0.024 * Math.sin(Math.PI * Math.min(1, t * 1.6)) ** 2 * (t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38));
   const api = {
-    part: { obj: holder, noFit: true, frame: (sp, m) => sp.pageFrame(page, m) },
+    part: { obj: holder, noFit: true, tab: true, frame: (sp, m) => sp.pageFrame(page, m) },
     proxies: [{ mesh: ph, size: out + 0.06 }],
     maxPull,
     get k() { return Math.min(1, (st.pull + nudgeAt(st.nudge) * 1.6) / maxPull); },
     get pulling() { return st.drag; },
+    // this pull's share while held; otherwise the hint wiggle's, so a piece on the tab inches with it
+    get stroke() { return st.drag ? (st.pull - st.k0) / maxPull : (nudgeAt(st.nudge) * 1.6) / maxPull; },
     drag: {
       targets: [tab, proxy], obj: holder, axis: 1,
-      begin(x) { st.drag = true; st.nudge = -1; st.grab = x + st.pull; st.want = st.pull; o.onBegin?.(); },
+      begin(x) { st.drag = true; st.nudge = -1; st.grab = x + st.pull; st.want = st.k0 = st.pull; o.onBegin?.(); },
       move(x) { st.want = slotLimit(st.grab - x, 0, maxPull, 0.006, 0.02); },
       end() { st.drag = false; o.onEnd?.(); },
       hover(on) { st.hoverT = on ? 1 : 0; },
@@ -235,7 +267,7 @@ export function makePullTab(ctx, o) {
     },
     tick(dt) {
       if (st.drag) st.pull += (st.want - st.pull) * Math.min(1, dt * 12);
-      else if (st.pull > 0 && o.springBack !== false) { st.pull *= Math.exp(-dt / (o.backTime ?? 0.55)); if (st.pull < 1e-4) st.pull = 0; }
+      else if (st.pull > 0) { st.pull *= Math.exp(-dt / (o.backTime ?? 0.55)); if (st.pull < 1e-4) st.pull = 0; }
       if (st.nudge >= 0) { st.nudge += dt / 1.1; if (st.nudge > 1) st.nudge = -1; }
       const hv = st.hover; st.hover += (st.hoverT - st.hover) * Math.min(1, dt * 10);
       api.apply();
@@ -248,25 +280,58 @@ export function makePullTab(ctx, o) {
 }
 
 // ---------------------------------------------------------------- the figure facing the reader on a layer
-export function layerFigure(ctx, s) {
+export function* layerFigure(ctx, s) {
   const host = ctx.pieces[s.on], frames = hostFrames(host, s);
   if (!frames) throw new Error(`layer-figure: '${s.on}' is not a V-fold layer`);
-  const fig = makeFrontFigure(ctx.palette, s.height ?? 0.18);
+  const fig = yield* makeFrontFigure(ctx.palette, s.height ?? 0.18);
+  yield;
   mergeStatic(fig.group, (o) => o === fig.fore);
+  yield;
   const x = s.x ?? -0.1, behind = s.behind ?? 0.03;
   fig.group.position.set(x, s.y ?? 0, -behind);
   // no spacer card: she stands in the layer's opening (the arch), where a spacer would show as a box on her chest
   const holder = new THREE.Group(); holder.add(fig.group);
   const blob = aoStrip(x - 0.04, x + 0.04, 0.03, 0.35); blob.position.z = -behind; holder.add(blob);
+  // bag: a rolling carry-on standing beside her (bag: true, or { color, side: -1 | 1 })
+  if (s.bag) {
+    const b = s.bag === true ? {} : s.bag, H0 = s.height ?? 0.18, col = b.color || ctx.palette.luggage || '#E9B824', dark = b.dark || ctx.palette.luggageDark || '#B98A14';
+    const bw = H0 * 0.24, bh = H0 * 0.34, bx = x + (b.side ?? -1) * H0 * 0.27, y0 = H0 * 0.04, bag = new THREE.Group();
+    bag.add(card(roundRect(bx - bw / 2, y0, bx + bw / 2, y0 + bh, bw * 0.16), { color: col, depth: 0.007, curveSegments: 4 }));
+    for (const dx of [-0.25, 0.25]) { const rib = card(polyShape([[bx + dx * bw - 0.0015, y0 + bh * 0.08], [bx + dx * bw + 0.0015, y0 + bh * 0.08], [bx + dx * bw + 0.0015, y0 + bh * 0.92], [bx + dx * bw - 0.0015, y0 + bh * 0.92]]), { color: dark, depth: 0.002, curveSegments: 1 }); rib.position.z = 0.004; bag.add(rib); }
+    const hz = -0.002, ht = y0 + bh + H0 * 0.2;
+    for (const dx of [-0.3, 0.3]) { const r = card(polyShape([[bx + dx * bw - 0.0013, y0 + bh], [bx + dx * bw + 0.0013, y0 + bh], [bx + dx * bw + 0.0013, ht], [bx + dx * bw - 0.0013, ht]]), { color: '#3A3D44', depth: 0.002, curveSegments: 1 }); r.position.z = hz; bag.add(r); }
+    const grip = card(roundRect(bx - bw * 0.36, ht - 0.004, bx + bw * 0.36, ht + 0.002, 0.002), { color: '#3A3D44', depth: 0.003, curveSegments: 2 }); grip.position.z = hz; bag.add(grip);
+    for (const dx of [-0.32, 0.32]) { const w = card(ellipse(bx + dx * bw, y0 * 0.55, y0 * 0.55, y0 * 0.55), { color: '#22252A', depth: 0.004, curveSegments: 8 }); w.position.z = 0.002; bag.add(w); }
+    yield;
+    mergeStatic(bag); bag.position.z = -behind + 0.004; holder.add(bag);
+  }
+  yield;
   const targets = []; holder.traverse((m) => { if (m.isMesh && m.userData.aoBase == null) targets.push(m); });
+  // tap: true lets the reader tap her: a big wave goodbye (it plays under reduced motion too). An unseen box over her
+  // gives a fingertip something to find on a phone.
+  const H = s.height ?? 0.18, st = { wave: -1, lift: 0 };
+  let proxies, pokes;
+  if (s.tap) {
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(H * 0.55, H, 0.03), new THREE.MeshBasicMaterial({ visible: false })); proxy.userData.hitProxy = true;
+    const pg = new THREE.Group(); pg.position.set(x, (s.y ?? 0) + H / 2, -behind); pg.add(proxy); holder.add(pg);
+    targets.push(proxy); proxies = [{ mesh: pg, size: H }];
+    pokes = [{ targets, run() { st.wave = 0; }, hover(on) { fig.group.position.y = (s.y ?? 0) + (on ? 0.004 : 0); } }];
+  }
   return {
-    parts: [halfPart(holder, frames, x < 0 ? 'left' : 'right')], targets,
+    parts: [halfPart(holder, frames, x < 0 ? 'left' : 'right')], targets, proxies, pokes,
+    actions: { wave() { st.wave = 0; } },
     tick(t, dt, loops) {
-      if (!loops) return false;
+      if (!loops && st.wave < 0) return false;
       // a small wave every few seconds: the forearm swings on its brad, then rests
-      const cyc = t % (s.every ?? 7.5), env = sstep(0, 0.5, cyc) * (1 - sstep(2.6, 3.2, cyc));
-      fig.fore.rotation.z = -0.08 + env * 0.32 * Math.sin(cyc * 6.5);
-      return env > 0.001 ? 'slow' : 'draw';
+      const cyc = t % (s.every ?? 7.5), env = loops ? sstep(0, 0.5, cyc) * (1 - sstep(2.6, 3.2, cyc)) : 0;
+      let a = -0.08 + env * 0.32 * Math.sin(cyc * 6.5);
+      if (st.wave >= 0) { // the tapped wave: arm high, three wide swings
+        st.wave += dt; const w = st.wave, e = sstep(0, 0.25, w) * (1 - sstep(1.9, 2.4, w));
+        a = a * (1 - e) + e * (0.55 + 0.38 * Math.sin(w * 9));
+        if (w > 2.4) st.wave = -1;
+      }
+      fig.fore.rotation.z = a;
+      return st.wave >= 0 ? 'fast' : env > 0.001 ? 'slow' : 'draw';
     },
   };
 }
@@ -299,9 +364,9 @@ export function layerRider(ctx, s) {
   const ph = new THREE.Group(); ph.position.y = 0.08; ph.add(proxy); slide.add(ph);
   const holder = new THREE.Group(); holder.add(slide, slitMesh(a, b, y + 0.012)); noAO(slide);
   const blob = aoStrip(-0.07, 0.07, 0.025, 0.35); slide.add(blob);
-  const tab = s.tab ? makePullTab(ctx, { ...s.tab, page: s.tab.page || (side === 'left' ? 'far' : 'near'), springBack: false, color: s.tab.color || pal.bike?.frame }) : null;
+  const tab = s.tab ? makePullTab(ctx, { ...s.tab, page: s.tab.page || (side === 'left' ? 'far' : 'near'), color: s.tab.color || pal.bike?.frame, onBegin() { st.p0 = st.p; } }) : null;
   const run = hi - lo - 0.08, speed = s.speed ?? 0.04;
-  const st = { p: (s.at ?? 0.3) * 2 * run, x: lo + 0.04, dir: 1, dist: 0, ring: 9, lamps: 0, taken: false, open: 1 };
+  const st = { p: (s.at ?? 0.3) * 2 * run, p0: 0, x: lo + 0.04, dir: 1, dist: 0, ring: 9, lamps: 0, open: 1 };
   const placeAt = (p) => { p = ((p % (2 * run)) + 2 * run) % (2 * run); const fwd = p < run; st.x = lo + 0.04 + (fwd ? p : 2 * run - p); st.dir = fwd ? 1 : -1; };
   placeAt(st.p);
   const apply = () => { slide.position.x = st.x; flip.rotation.y = st.dir > 0 ? 0 : Math.PI; flip.position.z = st.dir > 0 ? 0 : 0.004; };
@@ -318,19 +383,15 @@ export function layerRider(ctx, s) {
     proxies: [{ mesh: ph, size: 0.12 }, ...(tab ? tab.proxies : [])],
     drag: tab ? tab.drag : undefined,
     nudge: tab ? () => tab.nudge() : undefined,
-    actions: { ring, take(k = 0.5) { tab?.set(k); } },
+    actions: { ring, take(k = 0.5) { st.p = k * run; placeAt(st.p); apply(); } }, // k: 0 the slit's start, 1 its end
     tick(t, dt, loops) {
       let moved = 0;
       if (tab) tab.tick(dt);
-      const k = tab ? tab.k : 0;
-      if (tab && (tab.pulling || k > 0.002)) {
-        // the reader drives: the tab's strip runs to the slider behind the layer
-        const target = lo + 0.04 + k * run, dx = target - st.x;
-        moved = Math.abs(dx); st.dir = dx >= 0 ? 1 : -1; st.x += dx; st.taken = true;
-      } else if (loops) {
-        if (st.taken) { st.p = st.dir > 0 ? st.x - lo - 0.04 : 2 * run - (st.x - lo - 0.04); st.taken = false; }
-        st.p += dt * speed; const x0 = st.x; placeAt(st.p); moved = Math.abs(st.x - x0);
-      }
+      // the reader rides her: each pull carries her a slit's length on along her way (to the end, round, and back),
+      // and she stays where the pull left her while the tab springs back; the hint wiggle only inches her
+      if (tab?.pulling) st.p = st.p0 + tab.stroke * run;
+      else if (loops) st.p += dt * speed;
+      const x0 = st.x; placeAt(st.p + (tab && !tab.pulling ? tab.stroke * run : 0)); moved = Math.abs(st.x - x0);
       st.dist += moved;
       for (const w of cy.wheels) w.rotation.z = -st.dist / (cy.R * sc);
       cy.pose(0.6 - (st.dist / (cy.R * sc)) * 0.42);

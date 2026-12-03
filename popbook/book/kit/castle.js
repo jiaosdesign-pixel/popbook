@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture } from '../engine/paper.js';
 import { sstep, pageLight } from '../engine/motion.js';
 import { vAngles } from './panorama.js';
-import { splitAtCrease, makePullTab } from './panorama2.js';
+import { splitAtCreaseSteps, makePullTab } from './panorama2.js';
 import { mergeStatic, rng } from './filoli.js';
 
 function layerFrames(x0, theta, gamma) {
@@ -105,7 +105,8 @@ function towerWindows(t) {
   return out;
 }
 
-export function castle(ctx, s) {
+// (a generator: it yields between its prints, towers, splits and merges, so the engine builds it in steps)
+export function* castle(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), P = plan(s);
   const C = {
     wall: pal.castleWall || '#F0D6D2', stone: pal.castleStone || '#EFE4D2', roof: pal.castleRoof || '#7F9DCB', roofAlt: pal.castleRoofAlt || '#9C8FC4',
@@ -226,20 +227,23 @@ export function castle(ctx, s) {
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.drawImage(off, 0, 0); g.restore();
   };
   for (const k of ['front', 'back']) {
+    yield;
     const tex = printTexture(B[k], prints[k], 1500, 2048);
+    yield;
     mats[k] = U ? paperMaterial('#fff', { map: tex, emissiveMap: printTexture(B[k], litPrint(k), 900, 1024), emissive: '#ffffff' })
       : paperMaterial('#fff', { map: tex, emissiveMap: tex, emissive: pal.castleFlood || '#FFE7D2' });
   }
+  yield;
   // window glass: six materials, lit in turn (a tap's cascade runs from the gate upward and outward)
   const N = 6, winMats = Array.from({ length: N }, () => { const m = paperMaterial(C.glass, { noCache: true }); m.emissive.set('#FFCB7A'); return m; });
   const bucket = (x, y) => Math.min(N - 1, Math.floor((y / 0.62 + Math.abs(x) / 0.9) * N * 0.62));
 
   // ---- build both elevations as groups in front view, then split each at the crease
-  const build = (k) => {
+  const build = function* (k) {
     const root = new THREE.Group(), mat = mats[k], box = B[k];
     const add = (shape, z, o = {}) => { const m = card(shape, { material: o.material || mat, edgeColor: o.edge || C.stone, depth: o.depth ?? 0.005, uvBox: o.material ? undefined : box, curveSegments: o.seg ?? 8 }); m.position.z = z; root.add(m); return m; };
     const towers = k === 'front' ? P.front : P.back;
-    const tower = (t) => {
+    const tower = function* (t) {
       const z = t.z ?? 0;
       add(rect(t.x - t.w / 2, 0, t.x + t.w / 2, t.h), z, { edge: tone(t), seg: 1 });
       add(rect(t.x - t.w * 0.54, t.h - 0.024, t.x + t.w * 0.54, t.h - 0.006), z + 0.0015, { edge: tone(t), seg: 1, depth: 0.003 }); // corbel band stands proud
@@ -253,6 +257,7 @@ export function castle(ctx, s) {
         flags.push(makeFlag(t, apex + 0.008 + POLE, z + 0.003, flags.length));
         root.add(flags[flags.length - 1].root);
       }
+      yield;
     };
     if (k === 'front') {
       // curtain wall and gatehouse in one die-cut card, battlements along the tops, the gate cut through
@@ -261,7 +266,8 @@ export function castle(ctx, s) {
       const sh = polyShape(pts); sh.holes.push(archPath(-gw, gw, 0.0015, P.gateH));
       add(sh, 0, { edge: C.stone, seg: 10 });
       const ww = 0.022; const w = card(archShape(-ww / 2, ww / 2, P.houseH * 0.66, P.houseH * 0.66 + 0.042), { material: winMats[1], edgeColor: C.trim, depth: 0.003, curveSegments: 6 }); w.position.z = 0.0035; root.add(w);
-      for (const t of towers) tower(t);
+      yield;
+      for (const t of towers) yield* tower(t);
       // behind the gate: the courtyard (a card on spacers, lit at night), the portcullis on a slide, two door leaves
       const cb = [-gw - 0.02, 0, gw + 0.02, P.gateH + 0.02];
       const ctex = printTexture(cb, (g) => {
@@ -289,14 +295,16 @@ export function castle(ctx, s) {
         inner.add(card(ls, { color: C.door, depth: 0.003, curveSegments: 8 }));
         for (const y of [0.025, 0.065]) { const st = card(rect(0.002, y, lw - 0.002, y + 0.005), { color: pal.castleIron || '#3E3A42', depth: 0.002, curveSegments: 1 }); st.position.z = 0.002; inner.add(st); }
         root.add(leaf); leaves.push({ leaf, sg });
+        yield;
       }
     } else {
       const kw = P.keepW / 2;
-      for (const t of towers.filter((q) => (q.z ?? 0) < 0)) tower(t);
+      for (const t of towers.filter((q) => (q.z ?? 0) < 0)) yield* tower(t);
       add(rect(-kw, 0, kw, P.keepH), 0, { edge: C.wall, seg: 1 });
       add(polyShape([[-kw - 0.01, P.keepH - 0.004], [kw + 0.01, P.keepH - 0.004], [kw * 0.55, P.keepH + P.keepRoof], [-kw * 0.55, P.keepH + P.keepRoof]]), 0.002, { edge: C.roof, seg: 1 });
       for (const [wx, wy, ww, wh] of keepWindows) { const w = card(archShape(wx - ww / 2, wx + ww / 2, wy, wy + wh), { material: winMats[bucket(wx, wy)], edgeColor: C.trim, depth: 0.003, curveSegments: 6 }); w.position.z = 0.0035; root.add(w); }
-      for (const t of towers.filter((q) => (q.z ?? 0) >= 0)) tower(t);
+      yield;
+      for (const t of towers.filter((q) => (q.z ?? 0) >= 0)) yield* tower(t);
     }
     return root;
   };
@@ -319,10 +327,16 @@ export function castle(ctx, s) {
     return { root, segs, phase: i * 1.7 };
   }
 
-  const front = build('front'), back = build('back');
-  const halves = { front: splitAtCrease(front), back: splitAtCrease(back) };
+  const front = yield* build('front');
+  yield;
+  const back = yield* build('back');
+  yield;
+  const halves = { front: yield* splitAtCreaseSteps(front) };
+  yield;
+  halves.back = yield* splitAtCreaseSteps(back);
   const moving = (o) => !!o.userData.moving;
-  for (const k of ['front', 'back']) for (const side of ['left', 'right']) mergeStatic(halves[k][side], moving);
+  for (const k of ['front', 'back']) for (const side of ['left', 'right']) { yield; mergeStatic(halves[k][side], moving); }
+  yield;
   const frames = { front: layerFrames(P.fx0, theta, gamma), back: layerFrames(P.bx0, theta, gamma) };
   const parts = [];
   for (const k of ['back', 'front']) {

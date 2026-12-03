@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Spread, vlayerFootprint } from './engine/mech.js';
 import { buildBook } from './engine/bookbody.js';
 import { themeLight, studioLight, themeAt, blendLight, resolveTime, moonPhase, sunDir } from './engine/sky.js';
-import { disposeTree, paperMaterial, roundRect } from './engine/paper.js';
+import { disposeTree, paperMaterial, roundRect, grainTexture } from './engine/paper.js';
 import { cursorValue, prepareCursors } from './engine/cursors.js';
 import { makeCorners } from './engine/corners.js';
 import { bayPrint } from './kit/ground.js';
@@ -20,7 +20,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export { themeAt };
 
-const FONTS = 'fonts/fonts.css'; // the site's self-hosted faces (Alegreya Sans, Martian Mono)
+const FONTS = 'fonts/fonts.css'; // the site's self-hosted faces (Alegreya Sans, Martian Mono; Memoir on the site). Cached a year: a change bumps ?v
 const STORY_LIMIT = 6;
 const deg = Math.PI / 180;
 
@@ -130,7 +130,19 @@ function validatePanorama(m) {
   return errors;
 }
 const SHADOW = { pad: 0.42, side: 0.24, back: 0.17, front: 0.27, lift: 0.016, reach: 0.25 };
-function contactShadowTexture(fw, fd, pad, side = false) {
+// the drawn shadow depends only on the book's size, so a page turn reuses it (drawing it is a long task on a slow CPU);
+// each world still gets its own texture, since dropWorld disposes it. The first drawing rests (the engine's pace)
+// between the blurs and the dither and between bands of the dither, so it is never one long task
+const shadowCanvases = new Map();
+async function contactShadowTexture(fw, fd, pad, side = false, rest = () => new Promise((r) => setTimeout(r, 0))) {
+  const key = [fw, fd, pad, side].join();
+  const c = shadowCanvases.get(key) || await drawContactShadow(fw, fd, pad, side, rest);
+  shadowCanvases.set(key, c);
+  const t = new THREE.CanvasTexture(c);
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  return t;
+}
+async function drawContactShadow(fw, fd, pad, side, rest) {
   // offsets are given as (to the right, toward the reader) on screen; map them into the book frame
   const off = (r, t) => (side ? [-t, r] : [r, t]);
   const S = 1280, c = document.createElement('canvas'); c.width = S; c.height = Math.round(S * (fd + 2 * pad) / (fw + 2 * pad));
@@ -151,13 +163,17 @@ function contactShadowTexture(fw, fd, pad, side = false) {
   const mg = m.getContext('2d');
   rr(mg, (SHADOW.reach * 0.32), 1, SHADOW.reach * 0.38, ...off(0.01, 0.02), 0.2);
   g.filter = 'none'; g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0);
+  await rest();
   // dither the alpha (plus or minus one step) so faint gradients stay smooth on a flat page colour
   const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
-  for (let i = 3; i < d.length; i += 4) if (d[i]) d[i] = Math.max(0, Math.min(255, d[i] + (Math.random() * 2.4 - 1.2)));
+  await rest();
+  const band = c.width * 4 * 64; // 64 rows at a time
+  for (let a = 3; a < d.length; a += band) {
+    for (let i = a, z = Math.min(d.length, a + band); i < z; i += 4) if (d[i]) d[i] = Math.max(0, Math.min(255, d[i] + (Math.random() * 2.4 - 1.2)));
+    await rest();
+  }
   g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
+  return c;
 }
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -165,7 +181,7 @@ const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) 
 const leafEase = (t) => { const a = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; const b = t * t * (3 - 2 * t); return 0.7 * a + 0.3 * b; };
 
 function ensureFonts() {
-  if (document.querySelector('link[data-popbook-fonts], link[href$="fonts/fonts.css"]')) return;
+  if (document.querySelector('link[data-popbook-fonts], link[href*="fonts/fonts.css"]')) return;
   const l = document.createElement('link');
   l.rel = 'stylesheet'; l.href = FONTS; l.dataset.popbookFonts = '1';
   document.head.appendChild(l);
@@ -176,7 +192,8 @@ const shown = (x) => { for (; x; x = x.parent) if (!x.visible) return false; ret
 export async function mountBook(container, opts = {}) {
   const o = { moment: '/book/moments/golden-gate.json', state: 'auto', background: 'transparent', caption: true, mode: 'home', ao: !window.matchMedia?.('(pointer: coarse)').matches, ...opts };
   let moment = await loadMoment(o.moment);
-  if (o.coverTitle !== false && !document.querySelector('link[href$="fonts/fonts.css"]')) ensureFonts(); // the site's faces, for a bare book page
+  await new Promise((r) => setTimeout(r, 0)); // the host has just read and checked its moments: making the renderer gets a task of its own
+  if (o.coverTitle !== false && !document.querySelector('link[href*="fonts/fonts.css"]')) ensureFonts(); // the site's faces, for a bare book page
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const still = !!o.still;
   const motion = !reduced && !still;
@@ -216,7 +233,11 @@ export async function mountBook(container, opts = {}) {
     const name = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     if (/swiftshader|llvmpipe|software/i.test(name)) { renderer.dispose(); stage.remove(); throw new Error('software WebGL (' + name + ')'); }
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // renderScale: how large the host shows the box (the home page scales the detail-size box down with CSS). The
+  // buffer follows it, so a shrunk book fills only the pixels it is shown at; never more than the old 2x cap.
+  let renderScale = Math.max(0.25, Math.min(1, o.renderScale ?? 1));
+  const pixelRatio = () => Math.min((window.devicePixelRatio || 1) * renderScale, 2);
+  renderer.setPixelRatio(pixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -301,32 +322,69 @@ export async function mountBook(container, opts = {}) {
   const rim = new THREE.DirectionalLight(0xeef2ff, 0); rim.position.copy(sunDir(38 * deg, 322 * deg)).multiplyScalar(6); rig.add(rim, rim.target);
 
   // ---------------------------------------------------------------- world: everything that belongs to one moment
-  // building a spread is the one long job (ground prints, a dozen pieces, shaders): it yields to the browser after
-  // each step, so a phone keeps scrolling and the tasks stay short. Nothing is on stage until swapWorld.
-  const breath = () => new Promise((r) => setTimeout(r, 0));
-  // a page built ahead (pace.slow) takes only the browser's idle time, and waits while the reader is turning or pulling
-  const idleStep = (pace) => new Promise((r) => {
+  // building a spread is the one long job (ground prints, a dozen pieces, shaders): it is cut into slices of SLICE ms
+  // with the browser getting a turn between them, so a phone keeps scrolling, the page on stage keeps its frames and no
+  // task runs long. Nothing is on stage until swapWorld.
+  // A kit build may be a generator (function*): every `yield` is a place it can pause, and the engine pauses there only
+  // when the slice is used up, so yielding often costs nothing. A plain function builds in one go, as before.
+  // (a breath is a message to ourselves: no 4 ms floor as a timer has, and it queues behind the browser's own work, so
+  // the page on stage gets its frames while the next one builds; scheduler.yield() jumps that queue and starved them)
+  const chan = new MessageChannel(), waiting = [];
+  chan.port1.onmessage = () => waiting.shift()?.();
+  const breath = () => new Promise((r) => { waiting.push(r); chan.port2.postMessage(0); });
+  // for sending geometry to the GPU ahead of its first real frame (buildWorld): a scene of its own, a camera that sees
+  // everything round the origin, a plain material that writes nothing
+  const primeScene = new THREE.Scene(); primeScene.matrixWorldAutoUpdate = false;
+  primeScene.overrideMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+  const primeCam = new THREE.OrthographicCamera(-20, 20, 20, -20, -20, 20), primeTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  try { renderer.compileAsync(new THREE.Mesh(new THREE.BufferGeometry(), primeScene.overrideMaterial), primeCam, primeScene).catch(() => {}); } catch (_) { /* on first use */ }
+  const SLICE = 4; // ms. Short on purpose: Lighthouse times a fast machine and multiplies each task by four
+  let sliceT0 = 0;
+  const slice = async () => { if (performance.now() - sliceT0 >= SLICE) { await breath(); sliceT0 = performance.now(); } };
+  const stepThrough = async (r, pace) => { if (r && typeof r.next === 'function') for (;;) { const st = r.next(); if (st.done) return st.value; await pace(); } return r; };
+  // each step leaves a mark in the browser's User Timing ('book:prints', 'book:piece:<id>', ...): tools/launch/buildtime.mjs reads them
+  const mark = (name, t0) => { try { performance.measure('book:' + name, { start: t0, end: performance.now() }); } catch (_) { /* no User Timing */ } return performance.now(); };
+  // a page built ahead (api.prepare) takes only the browser's idle time, and waits while the reader is turning or
+  // pulling; when a turn needs it now (job.slow goes false) it builds in slices like any other page
+  const idleStep = (job) => new Promise((r) => {
     const go = () => {
-      if (!pace?.slow) return r();
+      if (!job?.slow) return r();
       if (F || press || dragging || anim) return setTimeout(go, 120);
       if (window.requestIdleCallback) requestIdleCallback(() => r(), { timeout: 600 }); else setTimeout(r, 40);
     };
     go();
   });
-  async function buildWorld(m, pace = null) {
-    const breath = () => (pace ? idleStep(pace) : new Promise((r) => setTimeout(r, 0)));
+  async function buildWorld(m, job = null) {
+    const pace = job ? async () => { if (job.slow) await idleStep(job); else await slice(); } : slice;
+    const inSteps = (r) => stepThrough(r, pace);
     const pal = m.palette;
     const group = new THREE.Group();
     const bookSpec = { ...m.book, cover: pal.cover, coverInk: pal.coverInk, core: pal.core, stripes: pal.stripes, ribbon: m.book?.ribbon, title: o.coverTitle === false ? null : (o.coverTitle ?? 'A pop-up book'), author: o.coverAuthor ?? '', glimpseFill: pal.ocean };
     const g = m.ground || {};
     // ground printer: 'bay' by default; a kit may register 'ground:<preset>': { print(page, book, ground, palette, mask) }
     const print = KIT['ground:' + g.preset]?.print || bayPrint;
-    const prints = { near: print('near', bookSpec, g, pal), far: print('far', bookSpec, g, pal) };
-    await breath();
+    await pace();
+    let t0 = performance.now();
+    grainTexture(); // the paper's grain, made once (a quarter of a million pixels of noise): in a slice of its own
+    await pace();
+    const prints = { near: print('near', bookSpec, g, pal) };
+    await pace();
+    prints.far = print('far', bookSpec, g, pal);
+    await pace();
     prints.nearWater = print('near', bookSpec, g, pal, true); prints.farWater = print('far', bookSpec, g, pal, true);
-    await breath();
-    const book = buildBook(bookSpec, prints);
-    await breath();
+    t0 = mark('prints', t0);
+    await pace();
+    const book = await inSteps(buildBook(bookSpec, prints));
+    t0 = mark('body', t0);
+    await pace();
+    // shaders: each mesh's programs are asked for as soon as it exists, so the GPU links them (off the main thread where
+    // the browser can, KHR_parallel_shader_compile) while the rest of the spread is still being built, and the spread's
+    // first frame does not compile them all at once (about 0.4 s frozen on a slow phone). Writing a program's source is
+    // the slow part on our side and happens once per kind of material, so the book's meshes go one a slice.
+    const programs = [];
+    const warm = (x) => { try { programs.push(renderer.compileAsync(x, camera, scene)); } catch (_) { /* compiled on first use instead */ } };
+    { const ms = []; book.group.traverse((x) => { if (x.isMesh) ms.push(x); }); for (const x of ms) { warm(x); await pace(); } }
+    mark('warm', t0);
     group.add(book.group);
     // the two lower outer corners of the near page, which curl for prev / next (detail view)
     const side = bookSpec.binding === 'side';
@@ -339,8 +397,10 @@ export async function mountBook(container, opts = {}) {
       lamps.push((k) => { for (const mt of gm) mt.color.setScalar(1 - g.nightDim * k); });
     }
     for (const p of m.pieces) {
-      await breath();
-      const built = KIT[p.kit].build(ctx, p);
+      await pace();
+      t0 = performance.now();
+      const built = await inSteps(KIT[p.kit].build(ctx, p));
+      mark('piece:' + p.id, t0);
       built.spec = p;
       ctx.pieces[p.id] = built;
       for (const part of built.parts) {
@@ -348,6 +408,7 @@ export async function mountBook(container, opts = {}) {
         if (part.ao) part.obj.traverse((x) => { if (x.userData.aoBase != null) part.aoMeshes = (part.aoMeshes || []).concat(x); });
         group.add(part.obj);
         parts.push(part);
+        warm(part.obj);
       }
       if (built.dynamic) dynamics.push(built.dynamic);
       if (built.tick) tickers.push(built.tick);
@@ -369,19 +430,68 @@ export async function mountBook(container, opts = {}) {
     const lt0 = m.light || {};
     const LD = studioLight();
     const LN = themeLight('night');
-    await breath();
+    await pace();
+    t0 = performance.now();
     const waterMats = new Set(), pickables = [];
     group.traverse((x) => {
       for (const mat of [].concat(x.material || [])) if (mat.userData?.water) waterMats.add(mat);
-      if (x.isMesh && x.userData.aoBase == null && ![].concat(x.material).some((mt) => mt.blending === THREE.AdditiveBlending)) pickables.push(x);
+      if (x.isMesh && x.userData.aoBase == null && !x.userData.noPick && ![].concat(x.material).some((mt) => mt.blending === THREE.AdditiveBlending)) pickables.push(x); // noPick: a print lying on the page (it must not hide the page corners)
     });
     // contact shadow on an imaginary table
     const fw = bookSpec.width + 2 * 0.045, fd = 2 * (bookSpec.depth + 0.045), pad = SHADOW.pad;
-    const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(fw + 2 * pad, fd + 2 * pad), new THREE.MeshBasicMaterial({ map: contactShadowTexture(fw, fd, pad, side), transparent: true, depthWrite: false, opacity: 1 }));
+    await pace();
+    const shadowMap = await contactShadowTexture(fw, fd, pad, side, pace);
+    mark('shadow', t0);
+    const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(fw + 2 * pad, fd + 2 * pad), new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: 1 }));
     shadowPlane.rotation.x = -Math.PI / 2;
     const shadowGroup = new THREE.Group(); shadowGroup.add(shadowPlane);
     const tableY = book.bottom - 0.002; // the table touches the cover (the float lifts the book off it)
     shadowPlane.position.y = tableY;
+    // each geometry's bounds, a few a slice: the camera fit (measure) asks for every box at once, and the renderer's cull
+    // test for every sphere in the first frame the pieces show. (Geometry a piece redraws as it moves is replaced or not
+    // culled, so its bounds are not taken here.)
+    t0 = performance.now();
+    const geos = new Set();
+    group.traverse((x) => { if (x.isMesh && x.frustumCulled && !x.isInstancedMesh && x.geometry?.attributes?.position?.count) geos.add(x.geometry); });
+    for (const ge of geos) { if (!ge.boundingBox) ge.computeBoundingBox(); if (!ge.boundingSphere) ge.computeBoundingSphere(); await pace(); }
+    mark('bounds', t0);
+    // the prints go to the GPU here, one a slice. Left alone, every canvas is rasterised and uploaded in the spread's
+    // first frame: a dozen prints in one long task at load, and a hitch on the first frame of a page turn.
+    t0 = performance.now();
+    const texs = new Set();
+    for (const o3 of [group, shadowGroup]) o3.traverse((x) => { for (const mt of [].concat(x.material || [])) for (const k of ['map', 'emissiveMap', 'alphaMap', 'bumpMap', 'aoMap']) { const t = mt[k]; if (t && t.isTexture && !t.isRenderTargetTexture && t.image && t.version > 0) texs.add(t); } });
+    for (const t of texs) { await pace(); try { renderer.initTexture(t); } catch (_) { /* it uploads on first use instead */ } }
+    // ...and so does the geometry. The renderer sends a mesh's buffers the first time it draws it, which would be the
+    // frame the pieces first show (as the cover lifts, or mid-turn as the new page stands up), every piece at once. So each
+    // part is drawn once here, alone, with a plain material into a one-pixel target nobody sees (a big part mesh by mesh).
+    const kids = group.children.slice(), shownWas = kids.map((c) => c.visible), target0 = renderer.getRenderTarget(), hid = [];
+    const primeDraw = () => { renderer.setRenderTarget(primeTarget); renderer.render(primeScene, primeCam); renderer.setRenderTarget(target0); };
+    try {
+      for (const c of kids) c.visible = false;
+      primeScene.add(group);
+      for (const c of kids) {
+        await pace();
+        c.visible = true; c.updateMatrixWorld(true);
+        const big = []; let verts = 0;
+        c.traverse((x) => { if (x.isMesh && x.visible && x.geometry?.attributes?.position) { big.push(x); verts += x.geometry.attributes.position.count; } });
+        if (verts > 12000 && big.length > 1) {
+          for (const x of big) { x.visible = false; hid.push(x); }
+          for (const x of big) { x.visible = true; primeDraw(); x.visible = false; await pace(); }
+          while (hid.length) hid.pop().visible = true;
+        } else primeDraw();
+        c.visible = false;
+      }
+    } catch (_) { /* the buffers go up on first use instead */ } finally {
+      while (hid.length) hid.pop().visible = true;
+      renderer.setRenderTarget(target0);
+      primeScene.remove(group);
+      kids.forEach((c, i) => { c.visible = shownWas[i]; });
+    }
+    mark('upload', t0);
+    // the programs are linked (capped: a browser that never reports ready still gets its book)
+    t0 = performance.now();
+    await Promise.race([Promise.all(programs), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+    mark('linked', t0);
     return {
       m, pal, group, book, bookSpec, prints, corners, parts, dynamics, tickers, wavers, dialTicks, lightables, lamps, drags, dragOf, pokeOf, hoverOf, tapTargets, pickables, dials, side,
       nudges, proxies, nudgePlan: null, nudgeRounds: 0, LD, LN, pool: lt0.pool ?? 1, poolAt: lt0.poolAt || [-0.05, 0.4, 0.26],
@@ -417,12 +527,17 @@ export async function mountBook(container, opts = {}) {
   }
   let shadowDirty = 3; // 0 clean, 1 slow movers (update every 8th frame), 2 fast (every 2nd), 3 now
   const wantShadow = (lvl) => { shadowDirty = Math.max(shadowDirty, lvl); };
+  const SHUT_HIDE = 0.1; // spread angle (rad) under which a spread's pieces are not drawn
   function pose(w, p, nearMoving = false) {
     w.spread.set(p);
     w.book.update(w.spread);
     applyFrames(w);
     for (const d of w.dynamics) d(w.spread);
     w.group.rotation.x = nearMoving ? -(Math.PI - p) : 0;
+    // under the shut cover the folded pieces are card-thick, so they would show in the cover's window and past its
+    // edges: only the cover's own still and a pull-tab's end between the pages are seen there (part.tab). A page turn
+    // sets its two spreads itself, after this.
+    for (const part of w.parts) part.obj.visible = part.tab || p > SHUT_HIDE;
     wantShadow(3);
   }
   const applyMechanics = (p) => pose(W, p);
@@ -514,7 +629,6 @@ export async function mountBook(container, opts = {}) {
     shadowK = 1 - 0.18 * L.night;
     lightWorld(W, L);
     if (F) { lightWorld(F.to, L); F.leaf.light(L.lamps); }
-    container.style.setProperty('--book-sky', '#' + L.backdrop.getHexString());
     o.onTint?.(L);
     wantShadow(2);
   }
@@ -639,7 +753,7 @@ export async function mountBook(container, opts = {}) {
   // cover), so the home poster, which shows the closed cover, never has to change when a moment is added.
   // The pictures come from tools/launch/glimpse.mjs (debugGlimpseShot below); without o.glimpse the still is live.
   const fixedGlimpse = {};
-  if (o.glimpse) for (const t of ['day', 'night']) if (o.glimpse[t]) new THREE.TextureLoader().load(o.glimpse[t], (tx) => { tx.colorSpace = THREE.SRGBColorSpace; fixedGlimpse[t] = tx; if (W && t === theme) { snapshotGlimpse(W); kick(); } });
+  if (o.glimpse) for (const t of ['day', 'night']) if (o.glimpse[t]) new THREE.TextureLoader().load(o.glimpse[t], (tx) => { tx.colorSpace = THREE.SRGBColorSpace; fixedGlimpse[t] = tx; try { renderer.initTexture(tx); } catch (_) { /* on first use instead */ } if (W && t === theme) { snapshotGlimpse(W); kick(); } });
   function snapshotGlimpse(w) {
     const gm = w.book.glimpse;
     // not mid-turn: glimpseRender re-poses the world flat, which would undo the turn's pose for one drawn frame (the
@@ -716,11 +830,15 @@ export async function mountBook(container, opts = {}) {
       captionEl.style.bottom = 'auto';
     }
   }
+  let sized = ''; // the canvas buffer's size: setting it again, even to the same numbers, throws the buffer away and makes a new one
   function resize() {
     const r = container.getBoundingClientRect();
     size = { w: Math.max(1, r.width), h: Math.max(1, r.height) };
-    renderer.setSize(size.w, size.h, false);
-    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(size.w, size.h); }
+    if (sized !== size.w + 'x' + size.h) {
+      sized = size.w + 'x' + size.h;
+      renderer.setSize(size.w, size.h, false);
+      if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(size.w, size.h); }
+    }
     camera.aspect = size.w / size.h;
     camera.updateProjectionMatrix();
     fit();
@@ -885,7 +1003,7 @@ export async function mountBook(container, opts = {}) {
   // opening, the open framing from the start, and it stays open when scrolled away (an embed under a caption card)
   const startOpen = !!o.startOpen || o.state === 'open' || still;
   let phi = 0;
-  { const w0 = await buildWorld(moment); w0.key = keyOf(o.moment); swapWorld(w0); }
+  { const first = await buildWorld(moment); first.key = keyOf(o.moment); await breath(); const t0 = performance.now(); swapWorld(first); mark('stage', t0); }
   phi = startOpen ? W.REST : 0;
   applyMechanics(phi);
   let anim = null; // {from,to,t0,dur,ease,done}
@@ -1216,7 +1334,7 @@ export async function mountBook(container, opts = {}) {
   syncKeys();
 
   // ---- loop (renders only while something moves and the book is on screen)
-  let raf = 0, last = performance.now(), frameN = 0, shadowN = 0;
+  let raf = 0, last = performance.now(), frameN = 0, shadowN = 0, hold = !still;
   let lt = 0, ft = 0; // loop clock and float clock: they only advance while running, so loops resume where they paused
   const camTarget = new THREE.Vector3();
   // calm: the last frame ran only for the idle loops (steam, sway, the float). Those draw at most 60 times a second,
@@ -1362,10 +1480,13 @@ export async function mountBook(container, opts = {}) {
     frameN++;
     if (more) raf = requestAnimationFrame(frame);
   }
-  function kick() { if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+  function kick() { if (!raf && visible && !hold) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
   // ---- observers: pause everything offscreen and in hidden tabs; with state 'auto', open and close with the viewport
-  const ro = new ResizeObserver(resize); ro.observe(container);
+  // the observer reports the container's size once at the start: the first frame waits for that report (a host may
+  // change the box right after mounting, as the home page does), so it is drawn once, at the right size
+  const ro = new ResizeObserver(() => { hold = false; resize(); }); ro.observe(container);
+  setTimeout(() => { if (hold) { hold = false; kick(); } }, 300); // no report (a box of no size): draw anyway
   let io = null;
   const auto = () => o.state === 'auto' && !startOpen && !manual && !turning;
   if (!still) {
@@ -1596,6 +1717,19 @@ export async function mountBook(container, opts = {}) {
       return mode;
     },
     get mode() { return mode; },
+    // The scale the host shows the box at (see renderScale above). A new buffer size is drawn into in the same task,
+    // so the change never shows a blank frame. Returns the pixel ratio in use.
+    setRenderScale(k) {
+      const next = Math.max(0.25, Math.min(1, +k || 1));
+      if (Math.abs(next - renderScale) < 0.01) return renderer.getPixelRatio();
+      renderScale = next;
+      if (Math.abs(pixelRatio() - renderer.getPixelRatio()) < 0.01) return renderer.getPixelRatio();
+      renderer.setPixelRatio(pixelRatio()); // re-makes the buffer at the new size, which clears it
+      if (composer) composer.setPixelRatio(renderer.getPixelRatio());
+      if (W && !hold) draw();
+      kick();
+      return renderer.getPixelRatio();
+    },
     // Which page corners may turn (the page disables 'prev' on the first moment, 'next' on the last).
     // home: wave hello (her forearm, where the page has a waving figure) while the host shows its hint; standing() says
     // whether the page stands open (the host waits for it before its one-time hint, so she can wave as it shows)
@@ -1636,6 +1770,9 @@ export async function mountBook(container, opts = {}) {
       out._book = count(W.book.group); out._scene = 0; scene.traverse((x) => { if ((x.isMesh || x.isSprite || x.isPoints || x.isLine) && shown(x)) out._scene += x.geometry?.groups?.length || 1; });
       return out;
     },
+    // debug: the spread on stage as the engine holds it (parts, pieces, tickers, the fold), for checks that pose the book
+    // themselves (the moment skill's fold.mjs). Read it, never keep it: a page turn replaces it.
+    debugWorld() { return W; },
     get debugState() { return { phi, opened, visible, manual, turning, turn: F ? F.dir : null, hand: F?.drive ? +F.drive.th.toFixed(3) : null, ahead: [...ahead.entries()].map(([k, e]) => k + (e.world ? '' : '…')), theme, mode, skyK, shownK: shownK(), pool: warm.intensity, lightNight: Lcur.night, anim: !!anim, raf: !!raf, motion, dragging: !!dragging, loopClock: lt, frames: frameN, shadowUpdates: shadowN, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, cursor: curKind }; },
     // debug: client coords of a piece, for click and drag tests. ref: undefined (first part origin, raised by dy),
     // 'drag' (its draggable), 'poke:N' (its N-th poke target)
@@ -1752,6 +1889,7 @@ export async function mountBook(container, opts = {}) {
       if (F) { F.leaf.dispose(); dropWorld(F.to); F = null; }
       dropWorld(W);
       renderer.dispose();
+      chan.port1.close(); primeTarget.dispose(); primeScene.overrideMaterial.dispose();
       if (setTab) container.removeAttribute('tabindex');
       if (setRole) container.removeAttribute('role');
       endKeyDrag(); keysEl.remove();

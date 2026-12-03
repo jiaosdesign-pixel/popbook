@@ -10,9 +10,8 @@
 //   page-print      what is printed flat on a page, as a decal over the spread print (lawns, paths, trails)
 // Shared helpers used by baytrail.js are exported from here.
 import * as THREE from 'three';
-import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture } from '../engine/paper.js';
+import { card, polyShape, printTexture, paperMaterial, aoStrip, glowSprite, glowTexture, roundRect } from '../engine/paper.js';
 import { paperBox } from './bridge.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------------------------------------------------------------- shared helpers
 export const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -71,11 +70,9 @@ export function groundPrinter(preset) {
 }
 // Merge the static cards under a group into one mesh per material (draw calls). skip(obj) keeps an object
 // (and everything under it) as it is: moving parts, tap targets, transparent vellum, AO decals.
-function sliceGeo(geo, start, count) {
-  const out = new THREE.BufferGeometry();
-  for (const [k, a] of Object.entries(geo.attributes)) out.setAttribute(k, new THREE.BufferAttribute(a.array.slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize, a.normalized));
-  return out;
-}
+// Each card is moved into the root's frame once, and its runs (one per material) are copied straight into the merged
+// arrays: no per-run slices and no second merge pass (they cost more than the extrusions on a phone).
+const _mergeM = new THREE.Matrix4();
 export function mergeStatic(root, skip = () => false) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert(), buckets = new Map(), remove = [];
@@ -85,22 +82,29 @@ export function mergeStatic(root, skip = () => false) {
     const mats = [].concat(m.material);
     if (mats.some((mt) => mt.transparent || mt.userData?.noMerge) || m.userData.aoBase != null) return;
     const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    const groups = geo.groups.length ? geo.groups : [{ start: 0, count: geo.attributes.position.count, materialIndex: 0 }];
+    geo.boundingBox = null; geo.boundingSphere = null; // not needed here, and applyMatrix4 would work them out again
+    geo.applyMatrix4(_mergeM.multiplyMatrices(inv, m.matrixWorld));
+    const names = Object.keys(geo.attributes), sig = names.slice().sort().join(','), n = geo.attributes.position.count;
+    const groups = geo.groups.length ? geo.groups : [{ start: 0, count: n, materialIndex: 0 }];
     for (const gr of groups) {
       const mat = Array.isArray(m.material) ? mats[gr.materialIndex ?? 0] : m.material;
-      const part = sliceGeo(geo, gr.start, Math.min(gr.count, geo.attributes.position.count - gr.start));
-      const key = mat.uuid + '|' + Object.keys(part.attributes).sort().join(',') + '|' + m.castShadow;
-      if (!buckets.has(key)) buckets.set(key, { mat, cast: m.castShadow, geos: [] });
-      buckets.get(key).geos.push(part);
+      const key = mat.uuid + '|' + sig + '|' + m.castShadow;
+      let b = buckets.get(key);
+      if (!b) buckets.set(key, b = { mat, cast: m.castShadow, names, first: geo, runs: [], count: 0 });
+      const count = Math.max(0, Math.min(gr.count, n - gr.start));
+      b.runs.push([geo, gr.start, count]); b.count += count;
     }
-    geo.dispose();
     remove.push(m);
   });
   for (const m of remove) m.parent.remove(m);
   for (const b of buckets.values()) {
-    const merged = mergeGeometries(b.geos, false);
-    if (!merged) continue;
+    const merged = new THREE.BufferGeometry();
+    for (const k of b.names) {
+      const a0 = b.first.attributes[k], sz = a0.itemSize, arr = new a0.array.constructor(b.count * sz);
+      let o = 0;
+      for (const [geo, start, count] of b.runs) { arr.set(geo.attributes[k].array.subarray(start * sz, (start + count) * sz), o); o += count * sz; }
+      merged.setAttribute(k, new THREE.BufferAttribute(arr, sz, a0.normalized));
+    }
     const mesh = new THREE.Mesh(merged, b.mat); mesh.castShadow = b.cast; mesh.receiveShadow = true;
     root.add(mesh);
   }
@@ -344,10 +348,12 @@ function shopFacade(pal, s, ly, page, winMats) {
 // Options (all off by default; Filoli uses none): colors {brick, trim, roof, stone, door, glass, awning} override the
 // palette for this instance; shop: true prints a ground-floor display window with a striped awning (a shop front, not
 // a house); bulbs: true prints bulbs along the facade's top and side edges, lit at night.
-export function estate(ctx, s) {
+// (a generator, as the pumpkin arch below: a yield between layers, pumpkins and merges)
+export function* estate(ctx, s) {
   const pal = s.colors ? { ...ctx.palette, ...s.colors } : ctx.palette, parts = [], page = s.page || 'far';
   const winMats = [], porchGlows = [];
   for (const ly of s.layers) {
+    yield;
     if (ly.kind === 'trees') {
       const { top, crowns } = treeProfile(ly.x0, ly.x1, ly.h, ly.seed ?? 3, ly);
       const pts = [[ly.x0, 0]];
@@ -481,7 +487,7 @@ function archOutline(W, H, legW, spring, seed) {
   }
   return { pts: [...outer, [ri, 0], ...inner, [-ri, 0]], ro, ri, ryo, ryi };
 }
-export function pumpkinArch(ctx, s) {
+export function* pumpkinArch(ctx, s) {
   const pal = ctx.palette, parts = [], targets = [];
   const W = s.width ?? 0.62, H = s.height ?? 0.46, legW = s.legW ?? 0.085, spring = s.spring ?? 0.22;
   const front = s.layers.find((l) => l.kind === 'front'), back = s.layers.find((l) => l.kind === 'back');
@@ -502,7 +508,11 @@ export function pumpkinArch(ctx, s) {
     g.globalAlpha = 1;
   };
   const mk = (base, seed) => printedCard(pts, box, strawPrint(base, seed), { edge: pal.straw, depth: 0.005, px: 1200 }).mesh;
-  const frontCard = mk(pal.straw, 21), backCard = mk(pal.strawDark, 22);
+  yield;
+  const frontCard = mk(pal.straw, 21);
+  yield;
+  const backCard = mk(pal.strawDark, 22);
+  yield;
   const fg = new THREE.Group(); fg.add(frontCard);
   const bg = new THREE.Group(); bg.add(backCard);
   // pumpkins glued along the arch: big ones at the feet, small ones over the top
@@ -526,6 +536,7 @@ export function pumpkinArch(ctx, s) {
     p.rotation.z = (r() - 0.5) * 0.5;
     fg.add(p);
     t += (rad * 1.55) / ((2 * spring + Math.PI / 2 * (ro + ri + ryo + ryi) / 2));
+    yield;
   }
   // straw tufts tucked between the pumpkins
   for (let i = 0; i < 16; i++) {
@@ -535,25 +546,32 @@ export function pumpkinArch(ctx, s) {
     const tuft = card(blades, { color: r() < 0.5 ? pal.straw : pal.strawDark, depth: 0.0018, curveSegments: 3 });
     tuft.position.set(x + (r() - 0.5) * 0.06, y + (r() - 0.5) * 0.05, 0.0045);
     fg.add(tuft);
+    yield;
   }
-  mergeStatic(fg); mergeStatic(bg);
+  mergeStatic(fg);
+  yield;
+  mergeStatic(bg);
+  yield;
   parts.push(wallPart(fg, page, s.x ?? 0, front.u), wallPart(bg, page, s.x ?? 0, back.u));
   parts.push(aoPart(page, -ro, -ri, front.u, 0.05, 0.4), aoPart(page, ri, ro, front.u, 0.05, 0.4));
   return { parts, targets };
 }
 
 // ---------------------------------------------------------------- the figure, facing the reader, waving (forearm on a brad)
-export function makeFrontFigure(pal, height = 0.16) {
+// (a generator: about twenty-five cards, yielded in handfuls. Call it as `const fig = yield* makeFrontFigure(pal, h)`.)
+export function* makeFrontFigure(pal, height = 0.16) {
   const c = pal.figure, g = new THREE.Group(), layers = [];
   const add = (shape, color, z, parent = g) => { const m = card(shape, { color, depth: 0.004, bevel: 0.001, curveSegments: 10 }); m.position.z = z; parent.add(m); layers.push(m); return m; };
   // hair behind the head (shoulder length)
   const hb = new THREE.Shape(); hb.moveTo(-0.098, 0.77); hb.quadraticCurveTo(-0.115, 0.9, -0.08, 0.97); hb.quadraticCurveTo(0, 1.03, 0.08, 0.97); hb.quadraticCurveTo(0.115, 0.9, 0.098, 0.77); hb.quadraticCurveTo(0, 0.74, -0.098, 0.77);
   add(hb, c.hair, -0.014);
+  yield;
   // legs: the left one mid-step (heel up), the right one planted
   add(capsule(-0.045, 0.42, -0.052, 0.085, 0.074), c.legsBack, -0.01);
   add(capsule(0.045, 0.42, 0.058, 0.05, 0.078), c.legs, -0.009);
   add(ellipse(-0.054, 0.07, 0.04, 0.026, 0.25), c.shoes, -0.006);
   add(ellipse(0.062, 0.032, 0.046, 0.028), c.shoes, -0.006);
+  yield;
   // coat, A-line with soft shoulders
   const coat = new THREE.Shape();
   coat.moveTo(-0.07, 0.8); coat.lineTo(0.07, 0.8); coat.quadraticCurveTo(0.118, 0.795, 0.122, 0.75);
@@ -561,30 +579,39 @@ export function makeFrontFigure(pal, height = 0.16) {
   add(coat, c.coat, 0);
   add(polyShape([[-0.004, 0.36], [0.006, 0.36], [0.004, 0.74], [-0.004, 0.74]]), c.coatBack, 0.004);
   add(capsule(-0.095, 0.5, -0.04, 0.5, 0.012), c.coatBack, 0.004); // pocket flap
+  yield;
   // neck, head
   add(polyShape([[-0.024, 0.77], [0.024, 0.77], [0.024, 0.84], [-0.024, 0.84]]), c.skin, 0.003);
   add(ellipse(0, 0.893, 0.074, 0.08), c.skin, 0.006);
+  yield;
   // fringe with a side part
   const fr = new THREE.Shape();
   fr.absarc(0, 0.9, 0.082, -0.25, Math.PI + 0.25, false);
   fr.lineTo(-0.072, 0.86); fr.quadraticCurveTo(-0.05, 0.93, 0.02, 0.925); fr.quadraticCurveTo(0.06, 0.92, 0.078, 0.855);
   add(fr, c.hair, 0.009);
+  yield;
   // a hint of a face: two eyes and cheeks
   add(ellipse(-0.027, 0.885, 0.0075, 0.0095), c.hair, 0.01);
   add(ellipse(0.027, 0.885, 0.0075, 0.0095), c.hair, 0.01);
   add(ellipse(-0.043, 0.86, 0.014, 0.008), c.cheek || '#D9A08A', 0.0095);
   add(ellipse(0.043, 0.86, 0.014, 0.008), c.cheek || '#D9A08A', 0.0095);
+  yield;
   // scarf: a wrap round the neck and one tail down the front
-  add(polyShape([[-0.072, 0.81], [0.072, 0.81], [0.066, 0.75], [-0.066, 0.75]]), c.scarf, 0.012);
-  add(polyShape([[0.018, 0.78], [0.058, 0.78], [0.052, 0.56], [0.018, 0.575]]), c.scarf, 0.013);
+  if (c.scarf) { // no scarf (figure.scarf left out): a V neckline instead
+    add(polyShape([[-0.072, 0.81], [0.072, 0.81], [0.066, 0.75], [-0.066, 0.75]]), c.scarf, 0.012);
+    add(polyShape([[0.018, 0.78], [0.058, 0.78], [0.052, 0.56], [0.018, 0.575]]), c.scarf, 0.013);
+  } else add(polyShape([[-0.034, 0.8], [0.034, 0.8], [0, 0.72]]), c.skin, 0.012);
+  yield;
   // left arm down, right arm up waving: upper arm fixed, forearm on a brad at the elbow
   add(capsule(-0.108, 0.76, -0.152, 0.47, 0.062), c.coat, 0.016);
   add(ellipse(-0.154, 0.455, 0.024, 0.026), c.skin, 0.017);
   add(capsule(0.108, 0.76, 0.2, 0.69, 0.062), c.coat, 0.016);
+  yield;
   const fore = new THREE.Group(); fore.position.set(0.2, 0.69, 0); g.add(fore);
   add(capsule(0, 0, 0.03, 0.17, 0.058), c.coat, 0.018, fore);
   add(ellipse(0.034, 0.2, 0.025, 0.028), c.skin, 0.019, fore);
   add(ellipse(0.2, 0.69, 0.012, 0.012), c.coatBack, 0.02); // the brad
+  yield;
   // optional: a bow headband (figure.bow; figure.bowDot prints dots on it) and a shoulder bag at her side
   // (figure.bag, figure.bagLight prints a check on it). Both are off unless the palette names them.
   if (c.bow) {
@@ -599,6 +626,7 @@ export function makeFrontFigure(pal, height = 0.16) {
     }
     add(ellipse(0, 0.99, 0.017, 0.021), c.bow, 0.0108);
   }
+  yield;
   if (c.bag) {
     add(capsule(-0.06, 0.795, -0.128, 0.49, 0.012), c.bag, 0.0165); // the strap over her shoulder
     const box = [-0.175, 0.37, -0.085, 0.5];
@@ -610,6 +638,12 @@ export function makeFrontFigure(pal, height = 0.16) {
     const bag = card(polyShape([[box[0], box[1]], [box[2], box[1]], [box[2] - 0.004, box[3]], [box[0] + 0.004, box[3]]]), { material: paperMaterial('#fff', { map: tex }), edgeColor: c.bag, depth: 0.004, bevel: 0.001, uvBox: box, curveSegments: 1 });
     bag.position.z = 0.0175; g.add(bag); layers.push(bag);
   }
+  yield;
+  // optional: sunglasses (figure.shades) over the eyes
+  if (c.shades) {
+    for (const sg of [-1, 1]) add(roundRect(sg * 0.027 - 0.021, 0.872, sg * 0.027 + 0.021, 0.9, 0.009), c.shades, 0.0112);
+    add(polyShape([[-0.008, 0.893], [0.008, 0.893], [0.008, 0.889], [-0.008, 0.889]]), c.shades, 0.0112);
+  }
   g.scale.setScalar(height);
   return { group: g, layers, fore };
 }
@@ -617,9 +651,10 @@ function mergeFigure(fig) {
   mergeStatic(fig.group, (o) => o === fig.fore);
   fig.layers = []; fig.group.traverse((m) => { if (m.isMesh && m.userData.aoBase == null) fig.layers.push(m); });
 }
-export function figureFront(ctx, s) {
+export function* figureFront(ctx, s) {
   const pal = ctx.palette, page = s.page || 'near';
-  const fig = makeFrontFigure(pal, s.height ?? 0.16);
+  const fig = yield* makeFrontFigure(pal, s.height ?? 0.16);
+  yield;
   mergeFigure(fig);
   const holder = new THREE.Group(); holder.add(fig.group);
   const blob = aoStrip(-0.04, 0.04, 0.03, 0.4); fig.group.parent.add(blob); blob.rotation.x = 0; // contact shadow at her feet

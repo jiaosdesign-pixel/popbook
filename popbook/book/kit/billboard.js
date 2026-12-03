@@ -133,7 +133,7 @@ function movesOf(it, face, tex) {
   if (it.blink) { const b = it.blink; mk('blink', b, 4, 0.8, { dur: b.dur ?? 0.2 }); }
   return out;
 }
-function faceTexture(face, w, h, px = 2600) {
+export function faceTexture(face, w, h, px = 2600) { // shared: the studio's coffee box draws its bags with it
   const c = document.createElement('canvas');
   c.width = Math.max(4, Math.round(Math.min(2048, w * px))); c.height = Math.max(4, Math.round(c.width * (h / w)));
   const g = c.getContext('2d');
@@ -171,7 +171,8 @@ function spotTexture() {
 }
 
 // ---------------------------------------------------------------- the piece
-export function billboard(ctx, s) {
+// (a generator: it yields between boards and between their louvers, so the engine builds it in steps)
+export function* billboard(ctx, s) {
   seed = 7; // the moves' jitter, the same every time the page is built
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book);
   const frames = layerFrames(s.x0, theta, gamma);
@@ -189,11 +190,12 @@ export function billboard(ctx, s) {
 
   const boards = [], lampMats = [], glows = [], faceMats = [], pools = [];
   const zFront = s.z ?? 0.014;
-  (s.boards || []).forEach((b, bi) => {
+  for (const [bi, b] of (s.boards || []).entries()) {
     const P = boardPlan(b), side = P.sg < 0 ? 'left' : 'right', st0 = stat[side], H = P.y1 - P.y0, Wb = P.z - P.a;
     const F = Math.max(1, P.faces.length), N = F === 1 ? 1 : (b.louvers ?? 14), w = Wb / N;
     const ap = F === 3 ? w / (2 * Math.sqrt(3)) : F === 2 ? 0.0012 : 0; // apothem: how far each face sits from the rod
     const zc = zFront - ap;
+    yield;
     // posts (cards standing on the layer, behind the board) and, for an overhead sign, a truss the board hangs on
     const pw = P.pw;
     for (const x of P.posts) st0.add(card(rect(x - pw / 2, 0, x + pw / 2, P.postTop), { color: b.postColor || C.post, depth: 0.005, curveSegments: 1 }));
@@ -209,6 +211,7 @@ export function billboard(ctx, s) {
       }
       const truss = card(bars, { color: C.post, depth: 0.004, curveSegments: 1 }); truss.position.z = zc - 2 * ap - 0.006; st0.add(truss);
     }
+    yield;
     // the board: a dark backing, the louvers in front of it, a frame round the edge
     if (F > 1) { const bk = card(rect(P.a, P.y0, P.z, P.y1), { color: C.back, depth: 0.003, curveSegments: 1 }); bk.position.z = zc - 2 * ap - 0.003; st0.add(bk); }
     if (P.frame) {
@@ -238,10 +241,12 @@ export function billboard(ctx, s) {
       }
       hold.add(rod); rods.push(rod);
     }
+    yield;
     // the AO pass skips turning louvers (thin slats shade each other); a one-face board stays in it, or the shade of
     // whatever stands behind it would show through its face
     if (F > 1) noAO(hold);
     halves[side].add(hold);
+    yield;
     // the catwalk under a board: a ledge and a rail, with gooseneck lamps that throw light up onto the faces
     if ((b.catwalk ?? !screen) && !P.truss) {
       const cy = P.y0 - P.frame - 0.004, cw = [P.a - 0.006, P.z + 0.006];
@@ -259,6 +264,7 @@ export function billboard(ctx, s) {
       head.position.z = zFront + 0.024; head.userData.noAO = true; halves[side].add(head); lampMats.push(hm);
       const gs = glowSprite(pal.lamp || '#FFD08A', b.glow ?? 0.07); gs.position.set(x, y + 0.04, zFront + 0.03); halves[side].add(gs); glows.push(gs);
     }
+    yield;
     // spotlights on the top edge (`topLamps: n`): an arm reaching forward over the face, a lamp head tipped down at
     // it, and at night a pool of light falling down the face from each head (`pool`, its strength, 0.5)
     const nt = b.topLamps ?? 0, yT = P.y1 + P.frame;
@@ -278,6 +284,7 @@ export function billboard(ctx, s) {
       pool.position.set(x, P.y1 - ph2 / 2, zFront + 0.0026); pool.renderOrder = 3; pool.userData.noAO = true; pool.raycast = () => {};
       halves[side].add(pool); pools.push([pool, b.pool ?? 0.5]);
     }
+    yield;
     // the tap (and, with `drag`, the drag): an unseen card over the face, in front of the louvers
     let proxy = null, ph = null;
     if (F > 1 || moves.length) {
@@ -285,7 +292,8 @@ export function billboard(ctx, s) {
       ph = new THREE.Group(); ph.position.set((P.a + P.z) / 2, P.y0 + H / 2, zFront + 0.006); ph.add(proxy); halves[side].add(ph);
     }
     boards.push({ P, F, N, side, rods, start: b.start ?? 0, base: b.start ?? 0, beats: 0, p: 0, dir: 1, anim: null, peek: -1, next: (b.phase ?? bi * 0.6) + (s.every ?? 7), proxy, ph, hover: 0, hold, moves });
-  });
+    yield;
+  }
 
   // a soft contact shade where each half meets its page
   const parts = [halfPart(halves.left, frames, 'left'), halfPart(halves.right, frames, 'right')];
@@ -293,7 +301,11 @@ export function billboard(ctx, s) {
     const g = new THREE.Group(); const st = aoStrip(a, b, 0.04, s.footStrength ?? 0.2); st.position.z = -0.006; g.add(st);
     parts.push(halfPart(g, frames, side, { ao: true }));
   }
-  mergeStatic(stat.left); mergeStatic(stat.right);
+  yield;
+  mergeStatic(stat.left);
+  yield;
+  mergeStatic(stat.right);
+  yield;
 
   // turning: p runs 0..1 through one turn, dir says which way (1: the louvers go from the left, -1: from the right);
   // the louvers follow one after another (stagger), eased, and the last one lands on the next face (or `steps` faces

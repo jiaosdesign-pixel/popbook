@@ -1,4 +1,4 @@
-// Small motion helpers for kit pieces: sliders, belts, springs. Pure functions, no three.js.
+// Small helpers for kit pieces: sliders, belts, springs, and building in steps. Pure functions, no three.js.
 // Any piece may use them (see STATUS.md, "Kit piece contract").
 
 export const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -41,3 +41,10 @@ export function hop(p, height = 0.012) {
   const squash = 0.14 * (Math.exp(-((p - 0.05) ** 2) / 0.003) + Math.exp(-((p - 0.84) ** 2) / 0.004));
   return { y, sx: 1 + squash * 0.6, sy: 1 - squash };
 }
+
+// Building in steps. A kit build may be a generator (function*): each `yield` is a place it can pause, and the engine
+// (book.js, buildWorld) pauses there only when its time slice is used up, so yield often: between prints, between cards,
+// before and after a split or a merge. When one build calls another, `const inner = yield* steps(build(ctx, spec))`
+// works whether that one is a generator or a plain function; runSteps(build(...)) runs one through without pausing.
+export function* steps(r) { return r && typeof r.next === 'function' ? yield* r : r; }
+export function runSteps(r) { if (r && typeof r.next === 'function') for (;;) { const st = r.next(); if (st.done) return st.value; } return r; }

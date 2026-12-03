@@ -124,7 +124,7 @@ export function fog(ctx, s) {
   const tabSlide = new THREE.Group(); tabSlide.add(tab, tabProxy);
   tabSlide.position.set(tabX, 0.0016, -tabU);
   const tabHolder = new THREE.Group(); tabHolder.add(tabSlide);
-  parts.push({ obj: tabHolder, noFit: true, frame: (sp, mm) => sp.pageFrame('far', mm) });
+  parts.push({ obj: tabHolder, noFit: true, tab: true, frame: (sp, mm) => sp.pageFrame('far', mm) });
   const lo = -rollDist, hi = 0;
   return {
     parts,

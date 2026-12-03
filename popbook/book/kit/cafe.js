@@ -44,7 +44,8 @@ function shopDeclare(s, book) {
   return out;
 }
 
-export function shopFront(ctx, s) {
+// (a generator: it yields between its prints, cards and merges, so the engine builds it in steps)
+export function* shopFront(ctx, s) {
   const pal = ctx.palette, { theta, gamma } = vAngles(s, ctx.book), p = plan(s);
   const frames = layerFrames(s.x0, theta, gamma);
   const C = {
@@ -142,7 +143,11 @@ export function shopFront(ctx, s) {
     if (!lit) { g.fillStyle = C.frame; g.fillRect(d0 - 0.006, 0, d1 - d0 + 0.012, 0.006); g.fillRect(d0 - 0.006, sill * 0, 0.006, head); g.fillRect(d1, 0, 0.006, head); g.fillRect(d0, doorH, d1 - d0, 0.006); }
     letters(g, lit);
   };
-  const tex = printTexture(box, print(false), 1400, 2048), em = printTexture(box, print(true), 700, 1024);
+  yield;
+  const tex = printTexture(box, print(false), 1400, 2048);
+  yield;
+  const em = printTexture(box, print(true), 700, 1024);
+  yield;
   const mat = paperMaterial('#fff', { map: tex, emissiveMap: em, emissive: '#ffc98a' });
   // the right half has a doorway cut through it
   const rightShape = polyShape(outline.right);
@@ -154,6 +159,7 @@ export function shopFront(ctx, s) {
 
   // the room behind the door: a card on spacers, its own warm print
   const rb = [d0 - 0.02, 0, d1 + 0.02, doorH + 0.02];
+  yield;
   const roomTex = printTexture(rb, (g) => room(g, rb[0], rb[2], 0, rb[3], rng(21), false), 1400, 1024);
   const roomEm = printTexture(rb, (g) => room(g, rb[0], rb[2], 0, rb[3], rng(21), true), 700, 512);
   const roomMat = paperMaterial('#fff', { map: roomTex, emissiveMap: roomEm, emissive: '#ffc98a' });
@@ -163,14 +169,18 @@ export function shopFront(ctx, s) {
   halves.right.add(back, ...jambs);
 
   // The figure in the doorway with her cup: on a spacer between the wall and the room
-  const fig = makeFrontFigure(pal, s.figureH ?? 0.17);
+  yield;
+  const fig = yield* makeFrontFigure(pal, s.figureH ?? 0.17);
+  yield;
   const cupG = new THREE.Group(); cupG.position.set(0.06, 0.2, 0.022);
   const cupW = 0.11, cupH = 0.15;
   cupG.add(card(polyShape([[-cupW / 2, 0], [cupW / 2, 0], [cupW / 2 + 0.008, cupH], [-cupW / 2 - 0.008, cupH]]), { color: pal.cup || '#F4F1E8', depth: 0.004, curveSegments: 1 }));
   const sleeve = card(polyShape([[-cupW / 2 - 0.001, cupH * 0.3], [cupW / 2 + 0.001, cupH * 0.3], [cupW / 2 + 0.004, cupH * 0.66], [-cupW / 2 - 0.004, cupH * 0.66]]), { color: pal.cupSleeve || '#8A6A48', depth: 0.004, curveSegments: 1 }); sleeve.position.z = 0.002;
   const lid = card(roundRect(-cupW / 2 - 0.014, cupH, cupW / 2 + 0.014, cupH + 0.022, 0.008), { color: pal.cupLid || '#3B342E', depth: 0.004, curveSegments: 4 }); lid.position.z = 0.002;
   cupG.add(sleeve, lid); fig.fore.add(cupG);
+  yield;
   mergeStatic(fig.group, (o) => o === fig.fore);
+  yield;
   fig.group.position.set(s.figureX ?? dm - 0.028, 0.002, -(s.figureBehind ?? 0.03));
   const spacer = card(rect(-0.008, 0, 0.008, 0.03), { color: C.frame, depth: 0.012, curveSegments: 1 }); spacer.position.set(fig.group.position.x, 0.08, -(s.figureBehind ?? 0.03) - 0.01); // behind her, between her and the room
   const person = new THREE.Group(); person.add(fig.group, spacer); halves.right.add(noAO(person));
@@ -186,6 +196,7 @@ export function shopFront(ctx, s) {
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(leafW - 0.022, doorH - 0.046), glassMat); gl.position.set(0.011 + (leafW - 0.022) / 2, 0.03 + (doorH - 0.046) / 2, 0); gl.renderOrder = 3; inner.add(gl);
     const handle = card(rect(leafW - 0.016, 0.07, leafW - 0.011, 0.14), { color: pal.handle || '#C9B48C', depth: 0.004, curveSegments: 1 }); handle.position.z = 0.003; inner.add(handle);
     halves.right.add(noAO(leaf)); leaves.push({ leaf, dir }); // the mirrored leaf is the same card, flipped by its group
+    yield;
   }
   const wallTargets = [...halves.left.children, ...halves.right.children.slice(0, 1)];
   const doorTargets = []; for (const { leaf } of leaves) leaf.traverse((m) => { if (m.isMesh) doorTargets.push(m); });
@@ -209,57 +220,45 @@ export function shopFront(ctx, s) {
   };
   for (const pl of s.pools || [['left', 0.26, 0.42, 0.24], ['right', dm, 0.24, 0.26], ['right', (d1 + wing) / 2, 0.22, 0.2]]) pool(...pl);
 
+  yield;
   mergeStatic(halves.left);
+  yield;
 
   // steam off the cup sign: vellum wisps on a loop (leave the tile, rise past the roof line, drift, thin out). It is
   // this piece's living loop; with motion reduced the wisps hold one pose.
-  const wisps = [], STEAM_T = s.steamPeriod ?? 5.5, SIP_T = 8;
-  if (p.steam) {
-    const { x, y, h } = p.steam, n = 14, pts = [], cx = (i) => 0.2 * h * Math.sin((2 * Math.PI * i) / n), half = (i) => 0.14 * h * Math.sin((Math.PI * i) / n) ** 0.55;
-    for (let i = 0; i <= n; i++) pts.push([cx(i) - half(i), (h * i) / n]);
-    for (let i = n - 1; i > 0; i--) pts.push([cx(i) + half(i), (h * i) / n]);
-    const steamG = new THREE.Group(); steamG.position.set(x, y, 0.006);
-    for (let i = 0; i < (s.wisps ?? 3); i++) {
-      const wm = paperMaterial(pal.steam || '#FFFDF4', { translucent: true, opacity: 0 }); wm.depthWrite = false; wm.emissive = new THREE.Color('#ffcf8a');
-      const mesh = card(polyShape(pts), { material: wm, translucent: true, depth: 0.002, curveSegments: 1, castShadow: false });
-      mesh.receiveShadow = false; mesh.renderOrder = 4; mesh.userData.noAO = true;
-      steamG.add(mesh); wisps.push({ mesh, wm, flip: i % 2 ? -1 : 1 });
-    }
-    parts.push(halfPart(new THREE.Group().add(steamG), frames, signAt.x < 0 ? 'left' : 'right', { noFit: true })); // the engine owns a part's own matrix
-  }
-  const steamAt = (t) => wisps.forEach((w, i) => {
-    const q = (((t / STEAM_T + i / wisps.length) % 1) + 1) % 1, g = 0.75 + (p.steam.grow - 0.75) * q;
-    w.mesh.position.set(0.03 * q * Math.sin(q * 5.2 + i * 2.1), p.steam.rise * q, i * 0.0006);
-    w.mesh.scale.set(w.flip * g, g, 1);
-    w.wm.opacity = (s.steamOpacity ?? 0.92) * Math.min(1, q / 0.12) * (1 - q) ** 0.8;
-  });
-  steamAt(STEAM_T * 0.3);
+  const SIP_T = 8;
+  const steam = p.steam ? vellumSteam(pal, { ...p.steam, wisps: s.wisps, period: s.steamPeriod, opacity: s.steamOpacity }) : null;
+  if (steam) parts.push(halfPart(new THREE.Group().add(steam.group), frames, signAt.x < 0 ? 'left' : 'right', { noFit: true })); // the engine owns a part's own matrix
 
   // the pull-tab: open the door
   const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || pal.bridge || '#A44732', backTime: 1.1 });
   parts.push(tab.part);
   let lamps = 0, sip = 0;
+  // the doorway glow and the pools on the sidewalk: lit by the lamps, out as the book closes
+  const lights = () => {
+    glow.material.opacity = 0.75 * lamps * (0.35 + 0.65 * sstep(0, 1, tab.k)) * bookOpen;
+    for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen;
+  };
   const place = () => {
     const k = Math.max(sstep(0, 1, tab.k), sip);
     const open = sstep(0, 1, tab.k);
     for (const { leaf, dir } of leaves) leaf.rotation.y = -dir * open * (s.swing ?? 1.5);
     // she lifts her cup as the door opens, and on her own now and then; at rest it stays at her shoulder
     fig.fore.rotation.z = -0.35 + 0.5 * k;
-    glow.material.opacity = 0.75 * lamps * (0.35 + 0.65 * open);
-    for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen;
+    lights();
   };
-  ctx.lamp((k) => { lamps = k; mat.emissiveIntensity = 1.35 * k; roomMat.emissiveIntensity = 0.25 + 1.2 * k; for (const w of wisps) w.wm.emissiveIntensity = 0.3 * k; place(); });
+  ctx.lamp((k) => { lamps = k; mat.emissiveIntensity = 1.35 * k; roomMat.emissiveIntensity = 0.25 + 1.2 * k; steam?.lamp(k); place(); });
   place();
   return {
     parts, targets: [...wallTargets, ...doorTargets],
-    dynamic(sp) { bookOpen = pageLight(sp); for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen; }, // light on the page goes out with the book
+    dynamic(sp) { bookOpen = pageLight(sp); lights(); }, // light on the page goes out with the book
     proxies: tab.proxies, drag: tab.drag, nudge: () => tab.nudge(),
     pokes: [{ targets: doorTargets, run() { tab.set(1); }, hover() {} }],
     actions: { open(k = 1) { tab.set(k); place(); } },
     tick(t, dt, loops) {
       const busy = tab.tick(dt);
       if (loops) { // steam all the time; the cup lifts every eight seconds or so
-        if (wisps.length) steamAt(t);
+        if (steam) steam.at(t);
         const u = ((t + 3) % SIP_T) / SIP_T; sip = s.sip === false ? 0 : sstep(0, 0.07, u) * (1 - sstep(0.17, 0.26, u));
       } else sip = 0;
       place();
@@ -267,6 +266,34 @@ export function shopFront(ctx, s) {
     },
     mount: { layers, frames, x0: s.x0, theta, gamma },
   };
+}
+
+// ---------------------------------------------------------------- vellum steam: wisps that leave a cup, rise, drift and thin out
+// Shared by the café's cup sign and the studio's mug. { x, y (where it leaves the cup), h (one wisp's height), rise (how
+// far a wisp travels), grow (1.35, its size at the top), wisps (3), period (5.5 s), opacity (0.92), z (0.006) }.
+// Returns { group (place it on a half), at(t) (the pose at time t: call it every frame while loops run), lamp(k) }.
+export function vellumSteam(pal, o) {
+  const { x, y, h } = o, rise = o.rise ?? 0.15, grow = o.grow ?? 1.35, T = o.period ?? 5.5, n = 14, pts = [];
+  const cx = (i) => 0.2 * h * Math.sin((2 * Math.PI * i) / n), half = (i) => 0.14 * h * Math.sin((Math.PI * i) / n) ** 0.55;
+  for (let i = 0; i <= n; i++) pts.push([cx(i) - half(i), (h * i) / n]);
+  for (let i = n - 1; i > 0; i--) pts.push([cx(i) + half(i), (h * i) / n]);
+  const group = new THREE.Group(); group.position.set(x, y, o.z ?? 0.006);
+  const wisps = [];
+  for (let i = 0; i < (o.wisps ?? 3); i++) {
+    const wm = paperMaterial(pal.steam || '#FFFDF4', { translucent: true, opacity: 0 }); wm.depthWrite = false; wm.emissive = new THREE.Color('#ffcf8a');
+    const mesh = card(polyShape(pts), { material: wm, translucent: true, depth: 0.002, curveSegments: 1, castShadow: false });
+    mesh.receiveShadow = false; mesh.renderOrder = 4; mesh.userData.noAO = true;
+    group.add(mesh); wisps.push({ mesh, wm, flip: i % 2 ? -1 : 1 });
+  }
+  const drift = o.drift ?? 0.03, opacity = o.opacity ?? 0.92;
+  const at = (t) => wisps.forEach((w, i) => {
+    const q = (((t / T + i / wisps.length) % 1) + 1) % 1, g = 0.75 + (grow - 0.75) * q;
+    w.mesh.position.set(drift * q * Math.sin(q * 5.2 + i * 2.1), rise * q, i * 0.0006);
+    w.mesh.scale.set(w.flip * g, g, 1);
+    w.wm.opacity = opacity * Math.min(1, q / 0.12) * (1 - q) ** 0.8;
+  });
+  at(T * 0.3);
+  return { group, at, lamp(k) { for (const w of wisps) w.wm.emissiveIntensity = (o.glow ?? 0.3) * k; } };
 }
 
 // ---------------------------------------------------------------- ground: sidewalk, kerb, the lot at the reader's edge, a bed behind the wall
@@ -310,10 +337,16 @@ export const cafeSidePrint = sidePrinter((g, { W, D, pal, ground, page }) => {
   for (let i = 0; i < 26; i++) { const u = r() * D, x = foot(u) + 0.04 + r() * (W / 2 - foot(u) - 0.05); g.fillStyle = r() < 0.5 ? (pal.hedge || '#4F6A45') : (pal.treeLight || '#6F8A55'); g.beginPath(); g.ellipse(x, u, 0.018 + r() * 0.02, 0.014 + r() * 0.014, r() * 3, 0, 7); g.fill(); }
   // the kerb and the lot at the reader's edge; ground.slant (off) runs the kerb along a layer's foot (it leans toward the
   // reader as it leaves the gutter, like every V-fold layer), so a street layer can stand right on it
-  const kx = (u) => kerb + (ground.slant ? slope * u : 0);
-  g.fillStyle = pal.asphalt || '#55524C'; g.beginPath(); g.moveTo(-W / 2, 0); g.lineTo(kx(0), 0); g.lineTo(kx(D), D); g.lineTo(-W / 2, D); g.closePath(); g.fill();
-  for (let i = 0; i < 300; i++) { const u = r() * D; g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; g.fillRect(-W / 2 + r() * (kx(u) + W / 2), u, 0.004, 0.004); }
-  g.fillStyle = pal.kerb || '#CFC6B4'; g.beginPath(); g.moveTo(kx(0) - 0.012, 0); g.lineTo(kx(0) + 0.004, 0); g.lineTo(kx(D) + 0.004, D); g.lineTo(kx(D) - 0.012, D); g.closePath(); g.fill();
+  if (!ground.slant) { // the straight kerb, drawn as it always was (same specks, so older pages print the same)
+    g.fillStyle = pal.asphalt || '#55524C'; g.fillRect(-W / 2, 0, kerb + W / 2, D);
+    for (let i = 0; i < 300; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; g.fillRect(-W / 2 + r() * (kerb + W / 2), r() * D, 0.004, 0.004); }
+    g.fillStyle = pal.kerb || '#CFC6B4'; g.fillRect(kerb - 0.012, 0, 0.016, D);
+  } else {
+    const kx = (u) => kerb + slope * u;
+    g.fillStyle = pal.asphalt || '#55524C'; g.beginPath(); g.moveTo(-W / 2, 0); g.lineTo(kx(0), 0); g.lineTo(kx(D), D); g.lineTo(-W / 2, D); g.closePath(); g.fill();
+    for (let i = 0; i < 300; i++) { const u = r() * D; g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)'; g.fillRect(-W / 2 + r() * (kx(u) + W / 2), u, 0.004, 0.004); }
+    g.fillStyle = pal.kerb || '#CFC6B4'; g.beginPath(); g.moveTo(kx(0) - 0.012, 0); g.lineTo(kx(0) + 0.004, 0); g.lineTo(kx(D) + 0.004, D); g.lineTo(kx(D) - 0.012, D); g.closePath(); g.fill();
+  }
 });
 
 // ---------------------------------------------------------------- the patio in front: umbrella, table, chairs; a young tree in a planter
