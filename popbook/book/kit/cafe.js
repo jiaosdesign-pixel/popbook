@@ -239,20 +239,24 @@ export function shopFront(ctx, s) {
   const tab = makePullTab(ctx, { ...s.tab, page: s.tab?.page || 'near', color: s.tab?.color || pal.bridge || '#A44732', backTime: 1.1 });
   parts.push(tab.part);
   let lamps = 0, sip = 0;
+  // the doorway glow and the pools on the sidewalk: lit by the lamps, out as the book closes
+  const lights = () => {
+    glow.material.opacity = 0.75 * lamps * (0.35 + 0.65 * sstep(0, 1, tab.k)) * bookOpen;
+    for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen;
+  };
   const place = () => {
     const k = Math.max(sstep(0, 1, tab.k), sip);
     const open = sstep(0, 1, tab.k);
     for (const { leaf, dir } of leaves) leaf.rotation.y = -dir * open * (s.swing ?? 1.5);
     // she lifts her cup as the door opens, and on her own now and then; at rest it stays at her shoulder
     fig.fore.rotation.z = -0.35 + 0.5 * k;
-    glow.material.opacity = 0.75 * lamps * (0.35 + 0.65 * open);
-    for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen;
+    lights();
   };
   ctx.lamp((k) => { lamps = k; mat.emissiveIntensity = 1.35 * k; roomMat.emissiveIntensity = 0.25 + 1.2 * k; for (const w of wisps) w.wm.emissiveIntensity = 0.3 * k; place(); });
   place();
   return {
     parts, targets: [...wallTargets, ...doorTargets],
-    dynamic(sp) { bookOpen = pageLight(sp); for (const m of poolMats) m.opacity = 0.42 * lamps * bookOpen; }, // light on the page goes out with the book
+    dynamic(sp) { bookOpen = pageLight(sp); lights(); }, // light on the page goes out with the book
     proxies: tab.proxies, drag: tab.drag, nudge: () => tab.nudge(),
     pokes: [{ targets: doorTargets, run() { tab.set(1); }, hover() {} }],
     actions: { open(k = 1) { tab.set(k); place(); } },
