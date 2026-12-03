@@ -47,6 +47,7 @@ A whole book at once (a holiday, a trip) works too: your agent builds the pages 
 
 ## What's new
 
+- **Dec 2, 2026 (proposed):** the book rests lighter on fast screens. While nobody touches it, the idle loops (steam, sway, the float) draw at most 60 times a second, even on a 120 Hz display. A touch, a drag or a page turn still runs at full speed. Nothing you can see changes.
 - **Dec 2, 2026:** the book closes the way a real one does. Every layer folds flat inside the covers, the lights on a page go out as the cover comes down, and `check.mjs` now closes the book after its shots: anything left standing or still glowing fails the check.
 
 ## Credits

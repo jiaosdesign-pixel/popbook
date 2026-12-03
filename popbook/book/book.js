@@ -1219,7 +1219,15 @@ export async function mountBook(container, opts = {}) {
   let raf = 0, last = performance.now(), frameN = 0, shadowN = 0;
   let lt = 0, ft = 0; // loop clock and float clock: they only advance while running, so loops resume where they paused
   const camTarget = new THREE.Vector3();
+  // calm: the last frame ran only for the idle loops (steam, sway, the float). Those draw at most 60 times a second,
+  // so a 90 or 120 Hz screen does not draw them twice as often; a touch, a drag, a turn or a hover is full rate.
+  // A calm frame waits for its slot on a 60 a second clock (4 ms early is fine), so 90 and 120 Hz screens both land
+  // near 60; a 60 Hz screen draws every frame as before.
+  let calm = false, calmDue = 0;
+  const CALM_MS = 1000 / 60;
   function frame(now) {
+    if (calm && now < calmDue - 4 && !dragging && !keyDrag && !press) { raf = requestAnimationFrame(frame); return; }
+    calmDue = now - calmDue > CALM_MS ? now + CALM_MS : calmDue + CALM_MS;
     raf = 0;
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // never negative: a kick() inside a frame moves `last` past the next frame's timestamp
     let busy = false;
@@ -1339,7 +1347,12 @@ export async function mountBook(container, opts = {}) {
     sp.scale.set(k, k * (Dd + e) / (2 * Dd), 1);
     sp.position.z = (Dd - e) / 2;
     const settling = Math.abs(tilt.tx - tilt.x) + Math.abs(tilt.ty - tilt.y) > 0.002 || Math.abs((hovering ? 1 : 0) - hoverK) > 0.01;
-    const more = visible && (busy || settling || cornerBusy || tugT >= 0 || greetK > 0.001 || (motion && opened) || handling || !!press);
+    // lively: something follows a hand or a one-off change. The rest (loops, the float, the ribbon's tug, a steady
+    // wave) is calm and runs at most 60 frames a second.
+    const greetEasing = Math.abs((greet && motion && mode === 'home' && !F ? 1 : 0) - greetK) > 0.01;
+    const lively = busy || settling || cornerBusy || greetEasing || handling || !!press;
+    const more = visible && (lively || tugT >= 0 || greetK > 0.001 || (motion && opened));
+    calm = more && !lively;
     if (shadowDirty) {
       const every = shadowDirty >= 3 ? 1 : shadowDirty === 2 ? 2 : 8;
       if (frameN % every === 0 || !more) { renderer.shadowMap.needsUpdate = true; shadowDirty = 0; shadowN++; }
